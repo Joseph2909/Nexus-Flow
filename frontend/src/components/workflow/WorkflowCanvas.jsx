@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import {
     ReactFlow,
     Background,
@@ -66,6 +66,7 @@ function WorkflowCanvasContent({ onWorkflowChange }) {
         useEdgesState(initialEdges);
     const { screenToFlowPosition } = useReactFlow();
     const nextNodeId = useRef(4);
+    const [connectionMessage, setConnectionMessage] = useState('');
 
     useEffect(() => {
         onWorkflowChange?.({ nodes, edges });
@@ -73,13 +74,39 @@ function WorkflowCanvasContent({ onWorkflowChange }) {
 
     const onConnect = useCallback(
         (connection) => {
-            if (connection.source === connection.target) {
+            const sourceNode = nodes.find((node) => node.id === connection.source);
+            const targetNode = nodes.find((node) => node.id === connection.target);
+
+            if (!sourceNode || !targetNode || connection.source === connection.target) {
+                setConnectionMessage('Invalid connection.');
+                return;
+            }
+
+            if (sourceNode.type === 'end') {
+                setConnectionMessage('An End node cannot have outgoing connections.');
+                return;
+            }
+
+            if (targetNode.type === 'start') {
+                setConnectionMessage('A Start node cannot have incoming connections.');
+                return;
+            }
+
+            const duplicate = edges.some(
+                (edge) =>
+                    edge.source === connection.source &&
+                    edge.target === connection.target
+            );
+
+            if (duplicate) {
+                setConnectionMessage('That connection already exists.');
                 return;
             }
 
             setEdges((eds) => addEdge(connection, eds));
+            setConnectionMessage('');
         },
-        [setEdges]
+        [edges, nodes, setEdges]
     );
 
     const onDragOver = useCallback((event) => {
@@ -119,6 +146,11 @@ function WorkflowCanvasContent({ onWorkflowChange }) {
 
     return (
         <div className="workflow-canvas">
+            {connectionMessage && (
+                <div className="workflow-connection-message" role="alert">
+                    {connectionMessage}
+                </div>
+            )}
             <ReactFlow
                 nodes={nodes}
                 edges={edges}
@@ -128,9 +160,21 @@ function WorkflowCanvasContent({ onWorkflowChange }) {
                 onConnect={onConnect}
                 onDragOver={onDragOver}
                 onDrop={onDrop}
-                isValidConnection={(connection) =>
-                    connection.source !== connection.target
-                }
+                isValidConnection={(connection) => {
+                    if (connection.source === connection.target) {
+                        return false;
+                    }
+
+                    const sourceNode = nodes.find((node) => node.id === connection.source);
+                    const targetNode = nodes.find((node) => node.id === connection.target);
+
+                    return Boolean(
+                        sourceNode &&
+                        targetNode &&
+                        sourceNode.type !== 'end' &&
+                        targetNode.type !== 'start'
+                    );
+                }}
                 fitView
             >
                 <Background color="#cbd5e1" gap={20} />

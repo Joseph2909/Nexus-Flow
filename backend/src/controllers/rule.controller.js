@@ -1,6 +1,7 @@
 const mongoose = require("mongoose");
 const Rule = require("../models/rule.model");
 const { validateRule } = require("../utils/rule-validation");
+const { compileRule } = require("../utils/rule-compiler");
 
 const createRule = async (req, res) => {
     const validationError = validateRule(req.body);
@@ -19,7 +20,7 @@ const createRule = async (req, res) => {
             enabled: req.body.enabled ?? false,
             schemaVersion: 1,
             workflow: req.body.workflow,
-            compiledDefinition: null
+            compiledDefinition: compileRule(req.body.workflow)
         });
 
         return res.status(201).json({

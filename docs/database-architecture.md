@@ -202,6 +202,31 @@ using this contract. The backend validation module validates the name and
 workflow graph before Mongoose writes the document. The frontend custom nodes
 render distinct types and expose their initial configuration.
 
+### Week 2 — Day 4 Implementation
+
+The frontend rejects self-connections, incoming connections to `start` nodes,
+outgoing connections from `end` nodes, and duplicate edges. Invalid connection
+attempts are shown inside the workflow canvas.
+
+The backend compiler in `backend/src/utils/rule-compiler.js` converts a
+validated workflow into a server-generated `compiledDefinition`. It includes:
+
+- entry node IDs
+- referenced device IDs
+- referenced sensor fields
+- conditions and operators
+- logic operators
+- action types
+- graph traversal node/edge data
+
+Compiled definitions are stored with the Rule document and are never accepted
+from the client request.
+
+The `rule_executions` collection stores future rule execution history using the
+`RuleExecution` Mongoose model. A document includes the rule reference and name,
+optional telemetry/device identifiers, status, result, error, start time, and
+completion time. Execution and live evaluation endpoints remain a Week 3 scope.
+
 ## 8. Database Testing
 
 The following tests were performed:
