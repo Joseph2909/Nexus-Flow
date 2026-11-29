@@ -227,6 +227,35 @@ The `rule_executions` collection stores future rule execution history using the
 optional telemetry/device identifiers, status, result, error, start time, and
 completion time. Execution and live evaluation endpoints remain a Week 3 scope.
 
+### Week 2 — Day 5 and Day 6 Verification
+
+Week 2 CRUD API endpoints are implemented:
+
+- `POST /api/rules`
+- `GET /api/rules`
+- `GET /api/rules/:id`
+- `PUT /api/rules/:id`
+- `DELETE /api/rules/:id`
+
+The frontend Rule Builder now serializes rule metadata and workflow nodes/edges,
+allows enabled-state editing, submits create/update requests, and provides a
+node configuration JSON panel. Server-side validation remains the source of
+truth, and the compiler stores a generated `compiledDefinition`.
+
+Verification completed:
+
+1. Frontend ESLint passed.
+2. Frontend production build passed.
+3. Backend JavaScript syntax checks passed.
+4. Rule creation persisted a document with a generated compiled definition.
+5. Rule update persisted changed metadata.
+6. Rule retrieval returned the updated MongoDB document.
+7. Rule deletion returned success and a subsequent retrieval returned HTTP 404.
+8. Invalid workflow edges return HTTP 400.
+
+No Week 2 smoke-test document remains in MongoDB. The large frontend bundle
+warning is non-blocking and does not affect Week 2 API/Rule Builder verification.
+
 ## 8. Database Testing
 
 The following tests were performed:

@@ -59,7 +59,7 @@ const nodeTypes = {
     end: CustomNode,
 };
 
-function WorkflowCanvasContent({ onWorkflowChange }) {
+function WorkflowCanvasContent({ onWorkflowChange, onNodeSelect, onNodeConfigChange }) {
     const [nodes, setNodes, onNodesChange] =
         useNodesState(initialNodes);
     const [edges, setEdges, onEdgesChange] =
@@ -114,6 +114,17 @@ function WorkflowCanvasContent({ onWorkflowChange }) {
         event.dataTransfer.dropEffect = 'move';
     }, []);
 
+    const updateNodeConfig = useCallback((nodeId, config) => {
+        setNodes((currentNodes) =>
+            currentNodes.map((node) =>
+                node.id === nodeId
+                    ? { ...node, data: { ...node.data, config } }
+                    : node
+            )
+        );
+        onNodeConfigChange?.(nodeId, config);
+    }, [onNodeConfigChange, setNodes]);
+
     const onDrop = useCallback((event) => {
         event.preventDefault();
 
@@ -160,6 +171,12 @@ function WorkflowCanvasContent({ onWorkflowChange }) {
                 onConnect={onConnect}
                 onDragOver={onDragOver}
                 onDrop={onDrop}
+                onNodeClick={(_, node) =>
+                    onNodeSelect?.({
+                        node,
+                        updateConfig: (config) => updateNodeConfig(node.id, config),
+                    })
+                }
                 isValidConnection={(connection) => {
                     if (connection.source === connection.target) {
                         return false;
@@ -185,10 +202,14 @@ function WorkflowCanvasContent({ onWorkflowChange }) {
     );
 }
 
-function WorkflowCanvas({ onWorkflowChange }) {
+function WorkflowCanvas({ onWorkflowChange, onNodeSelect, onNodeConfigChange }) {
     return (
         <ReactFlowProvider>
-            <WorkflowCanvasContent onWorkflowChange={onWorkflowChange} />
+            <WorkflowCanvasContent
+                onWorkflowChange={onWorkflowChange}
+                onNodeSelect={onNodeSelect}
+                onNodeConfigChange={onNodeConfigChange}
+            />
         </ReactFlowProvider>
     );
 }

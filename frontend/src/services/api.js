@@ -18,4 +18,10 @@ export const getTelemetry = ({ deviceId, limit = 50, signal } = {}) =>
         signal,
     });
 
+export const createRule = (rule) => api.post('/rules', rule);
+export const getRules = () => api.get('/rules');
+export const getRuleById = (id) => api.get(`/rules/${id}`);
+export const updateRule = (id, rule) => api.put(`/rules/${id}`, rule);
+export const deleteRule = (id) => api.delete(`/rules/${id}`);
+
 export default api;

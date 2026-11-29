@@ -34,6 +34,52 @@
     font-weight: 600;
 }
 
+.save-workflow-btn:disabled {
+    opacity: 0.65;
+    cursor: wait;
+}
+
+.rule-builder-actions {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+}
+
+.rule-enabled-toggle {
+    display: flex;
+    align-items: center;
+    gap: 7px;
+    color: #526581;
+    font-size: 12px;
+}
+
+.rule-details {
+    display: grid;
+    grid-template-columns: 1fr 2fr;
+    gap: 12px;
+    margin-bottom: 18px;
+}
+
+.rule-details label {
+    display: flex;
+    flex-direction: column;
+    gap: 7px;
+    color: #526581;
+    font-size: 11px;
+    font-weight: 700;
+}
+
+.rule-details input {
+    width: 100%;
+    height: 40px;
+    padding: 0 12px;
+    border: 1px solid #dce5f2;
+    border-radius: 8px;
+    background: #ffffff;
+    color: #172b4d;
+    outline: none;
+}
+
 .workflow-save-message {
     color: #169b69;
     font-size: 12px;
@@ -54,6 +100,64 @@
     min-width: 0;
 }
 
+.node-config-panel {
+    width: 220px;
+    min-width: 220px;
+    padding: 18px 14px;
+    border-left: 1px solid #dce5f2;
+    background: #ffffff;
+}
+
+.node-config-panel h3 {
+    margin: 0 0 14px;
+    color: #172b4d;
+    font-size: 14px;
+}
+
+.node-config-panel label {
+    display: flex;
+    flex-direction: column;
+    gap: 7px;
+    color: #526581;
+    font-size: 11px;
+}
+
+.node-config-panel input {
+    height: 36px;
+    padding: 0 9px;
+    border: 1px solid #dce5f2;
+    border-radius: 7px;
+    background: #f8fafc;
+}
+
+.node-config-panel p {
+    margin: 12px 0 5px;
+    color: #526581;
+    font-size: 11px;
+}
+
+.node-config-panel pre {
+    max-height: 180px;
+    overflow: auto;
+    padding: 9px;
+    border-radius: 7px;
+    background: #f3f7ff;
+    color: #253858;
+    font-size: 10px;
+}
+
+.node-config-panel textarea {
+    min-height: 150px;
+    resize: vertical;
+    padding: 9px;
+    border: 1px solid #dce5f2;
+    border-radius: 7px;
+    background: #f8fafc;
+    color: #253858;
+    font-family: Consolas, monospace;
+    font-size: 10px;
+}
+
 .workflow-editor-canvas .workflow-canvas {
     height: 620px;
     border: none;
@@ -63,6 +167,17 @@
 @media (max-width: 768px) {
     .workflow-editor-layout {
         flex-direction: column;
+    }
+
+    .rule-details {
+        grid-template-columns: 1fr;
+    }
+
+    .node-config-panel {
+        width: 100%;
+        min-width: 0;
+        border-top: 1px solid #dce5f2;
+        border-left: none;
     }
 
     .workflow-editor-canvas .workflow-canvas {
