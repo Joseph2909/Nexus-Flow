@@ -256,6 +256,26 @@ Verification completed:
 No Week 2 smoke-test document remains in MongoDB. The large frontend bundle
 warning is non-blocking and does not affect Week 2 API/Rule Builder verification.
 
+## 11. Week 3 Live Processing — Days 1 and 2
+
+Telemetry ingestion now evaluates enabled rules after the reading is stored.
+The evaluation:
+
+1. Filters rules by `enabled: true`.
+2. Applies configured device IDs where present.
+3. Reads sensor fields from the compiled definition.
+4. Evaluates compiled condition operators.
+5. Creates a `rule_executions` document for each matched or unmatched rule.
+6. Emits `telemetry:new` and `rule:execution` Socket.IO events.
+
+The backend exposes `GET /api/executions?limit=50` for retrieving recent
+execution-history records. The Analytics page subscribes to live telemetry
+events and refreshes on a ten-second fallback interval. The Dashboard subscribes
+to telemetry and rule-execution events and refreshes backend/rule/device status.
+
+The backend uses `MONGO_URI` when configured and falls back to
+`mongodb://127.0.0.1:27017/nexusflow` for local development.
+
 ## 8. Database Testing
 
 The following tests were performed:

@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import { io } from 'socket.io-client';
 import TelemetryChart from '../components/analytics/TelemetryChart';
 import { getTelemetry } from '../services/api';
 
@@ -13,6 +14,7 @@ function Analytics() {
 
     useEffect(() => {
         const controller = new AbortController();
+        const socket = io(import.meta.env.VITE_SOCKET_URL || 'http://localhost:5000');
 
         const loadTelemetry = async () => {
             setLoading(true);
@@ -50,7 +52,14 @@ function Analytics() {
 
         loadTelemetry();
 
-        return () => controller.abort();
+        socket.on('telemetry:new', () => loadTelemetry());
+        const refreshTimer = window.setInterval(loadTelemetry, 10000);
+
+        return () => {
+            controller.abort();
+            window.clearInterval(refreshTimer);
+            socket.disconnect();
+        };
     }, []);
 
     return (

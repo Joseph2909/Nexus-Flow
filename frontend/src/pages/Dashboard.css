@@ -265,6 +265,15 @@
     background: #22c55e;
 }
 
+.system-status.offline {
+    background: #fff1f2;
+    color: #b42318;
+}
+
+.system-status.offline .status-indicator {
+    background: #ef4444;
+}
+
 /* Placeholder */
 
 .dashboard-placeholder {

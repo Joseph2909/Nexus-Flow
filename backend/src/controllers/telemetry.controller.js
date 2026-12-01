@@ -1,5 +1,6 @@
 
 const mongoose = require("mongoose");
+const { evaluateEnabledRules } = require("../utils/rule-evaluator");
 
 const getTelemetry = async (req, res) => {
     try {
@@ -99,15 +100,29 @@ const ingestTelemetry = async (req, res) => {
             timestamp: new Date()
         });
 
+        const reading = {
+            id: result.insertedId,
+            deviceId,
+            temperature,
+            vibration,
+            pressure,
+            timestamp: new Date()
+        };
+
+        const ruleResults = await evaluateEnabledRules(reading);
+
+        req.app.locals.io?.emit("telemetry:new", reading);
+        req.app.locals.io?.emit("rule:execution", {
+            deviceId,
+            timestamp: reading.timestamp,
+            results: ruleResults
+        });
+
         return res.status(201).json({
             success: true,
             message: "Telemetry data saved successfully",
             data: {
-                id: result.insertedId,
-                deviceId,
-                temperature,
-                vibration,
-                pressure
+                ...reading
             }
         });
 

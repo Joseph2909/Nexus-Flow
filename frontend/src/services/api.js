@@ -24,4 +24,7 @@ export const getRuleById = (id) => api.get(`/rules/${id}`);
 export const updateRule = (id, rule) => api.put(`/rules/${id}`, rule);
 export const deleteRule = (id) => api.delete(`/rules/${id}`);
 
+export const getRuleExecutions = (limit = 50) =>
+    api.get('/executions', { params: { limit } });
+
 export default api;

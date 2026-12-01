@@ -2,6 +2,8 @@
 
 import { useState, useEffect, useRef } from 'react';
 import { useNavigate } from 'react-router-dom';
+import { io } from 'socket.io-client';
+import { getHealth, getRules, getTelemetry } from '../services/api';
 
 import {
     Bell,
@@ -30,6 +32,42 @@ import './Dashboard.css';
 
 
 function Dashboard() {
+    const [liveTelemetry, setLiveTelemetry] = useState(null);
+    const [backendHealthy, setBackendHealthy] = useState(false);
+    const [activeRuleCount, setActiveRuleCount] = useState(0);
+
+    useEffect(() => {
+        const socket = io(import.meta.env.VITE_SOCKET_URL || 'http://localhost:5000');
+
+        const loadLiveStatus = async () => {
+            try {
+                const [health, telemetry, rules] = await Promise.all([
+                    getHealth(),
+                    getTelemetry({ deviceId: 'TURBINE-001', limit: 1 }),
+                    getRules(),
+                ]);
+
+                setBackendHealthy(health.data.success);
+                setLiveTelemetry(telemetry.data.data[0] || null);
+                setActiveRuleCount(
+                    rules.data.data.filter((rule) => rule.enabled).length
+                );
+            } catch {
+                setBackendHealthy(false);
+            }
+        };
+
+        loadLiveStatus();
+        socket.on('telemetry:new', (reading) => setLiveTelemetry(reading));
+        socket.on('rule:execution', loadLiveStatus);
+        const refreshTimer = window.setInterval(loadLiveStatus, 15000);
+
+        return () => {
+            window.clearInterval(refreshTimer);
+            socket.disconnect();
+        };
+    }, []);
+
     const summaryCards = [
         {
             title: 'Total Projects',
@@ -41,7 +79,7 @@ function Dashboard() {
         },
         {
             title: 'Connected Devices',
-            value: '156',
+            value: liveTelemetry ? '1' : '0',
             description: 'Devices registered',
             change: '+8%',
             icon: Monitor,
@@ -49,7 +87,7 @@ function Dashboard() {
         },
         {
             title: 'Active Rules',
-            value: '18',
+            value: String(activeRuleCount),
             description: 'Automation rules running',
             change: 'Active',
             icon: GitBranch,
@@ -106,9 +144,21 @@ function Dashboard() {
     ];
 
     const systemStatuses = [
-        { name: 'API Server', status: 'Operational', icon: Server },
-        { name: 'Database', status: 'Operational', icon: Database },
-        { name: 'Device Network', status: 'Operational', icon: Wifi },
+        {
+            name: 'API Server',
+            status: backendHealthy ? 'Operational' : 'Unavailable',
+            icon: Server,
+        },
+        {
+            name: 'Database',
+            status: backendHealthy ? 'Operational' : 'Unavailable',
+            icon: Database,
+        },
+        {
+            name: 'Device Network',
+            status: liveTelemetry ? 'Telemetry received' : 'Waiting for data',
+            icon: Wifi,
+        },
     ];
     const navigate = useNavigate();
 
@@ -390,9 +440,9 @@ function Dashboard() {
                             </p>
                         </div>
 
-                        <div className="system-status">
+                        <div className={`system-status ${backendHealthy ? '' : 'offline'}`}>
                             <span className="status-indicator"></span>
-                            All Systems Operational
+                            {backendHealthy ? 'Live Systems Operational' : 'Backend Unavailable'}
                         </div>
                     </div>
 
