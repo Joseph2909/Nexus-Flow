@@ -709,9 +709,17 @@ a {
 
 .flow-node-menu {
   margin-left: auto;
+  padding: 0;
+  border: 0;
+  background: transparent;
   color: #9da4b1;
+  cursor: pointer;
   font-size: 16px;
   line-height: 1;
+}
+
+.flow-node-menu:hover {
+  color: #5d54d8;
 }
 
 .flow-node-detail {

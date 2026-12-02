@@ -140,7 +140,21 @@ function getNextNodeId(nodes) {
   return largestId + 1;
 }
 
-function WorkflowNode({ data }) {
+function WorkflowNode({ id, data }) {
+  const { setNodes } = useReactFlow();
+
+  const renameNode = () => {
+    const label = window.prompt('Rename node', data.label);
+    if (label === null) return;
+
+    const nextLabel = label.trim();
+    if (!nextLabel) return;
+
+    setNodes((currentNodes) => currentNodes.map((node) =>
+      node.id === id ? { ...node, data: { ...node.data, label: nextLabel } } : node
+    ));
+  };
+
   return (
     <div className={`flow-node flow-node-${data.category}`}>
       {data.category !== 'dataSource' && <Handle type="target" position={Position.Top} />}
@@ -150,7 +164,15 @@ function WorkflowNode({ data }) {
           <strong>{data.label}</strong>
           <span>{data.description}</span>
         </span>
-        <span className="flow-node-menu" aria-hidden="true">···</span>
+        <button
+          className="flow-node-menu nodrag"
+          type="button"
+          aria-label={`Rename ${data.label}`}
+          title="Rename node"
+          onClick={renameNode}
+        >
+          ···
+        </button>
       </div>
       <div className="flow-node-detail">{data.detail}</div>
       {data.category !== 'actionTrigger' && <Handle type="source" position={Position.Bottom} />}
