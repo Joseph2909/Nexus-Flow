@@ -618,6 +618,14 @@ a {
   font-size: 10px;
 }
 
+.canvas-title .storage-status-saved {
+  color: #2b9b77;
+}
+
+.canvas-title .storage-status-error {
+  color: #c45151;
+}
+
 .toolbar-divider {
   margin: 0 4px;
   color: #c4c9d1;

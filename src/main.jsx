@@ -1,4 +1,4 @@
-import React, { useCallback, useRef } from 'react';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
 import ReactDOM from 'react-dom/client';
 import {
   addEdge,
@@ -56,6 +56,11 @@ const initialNodes = [
   },
 ];
 
+const initialEdges = [
+  { id: 'sensor-average', source: 'sensor', target: 'average' },
+  { id: 'average-alert', source: 'average', target: 'alert' },
+];
+
 const nodeTemplates = [
   {
     type: 'dataSource',
@@ -89,6 +94,51 @@ const nodeTypes = {
   mathOperation: WorkflowNode,
   actionTrigger: WorkflowNode,
 };
+
+const flowStorageKey = 'nexus-flow-canvas';
+
+function loadSavedFlow() {
+  try {
+    const storedFlow = window.localStorage.getItem(flowStorageKey);
+    if (!storedFlow) return null;
+
+    const flow = JSON.parse(storedFlow);
+    const validNodes = Array.isArray(flow.nodes) && flow.nodes.every((node) =>
+      node &&
+      typeof node.id === 'string' &&
+      Object.prototype.hasOwnProperty.call(nodeTypes, node.type) &&
+      node.position &&
+      Number.isFinite(node.position.x) &&
+      Number.isFinite(node.position.y) &&
+      node.data &&
+      typeof node.data === 'object'
+    );
+    const validEdges = Array.isArray(flow.edges) && flow.edges.every((edge) =>
+      edge &&
+      typeof edge.id === 'string' &&
+      typeof edge.source === 'string' &&
+      typeof edge.target === 'string'
+    );
+
+    if (!validNodes || !validEdges) {
+      console.warn('Saved flow data is invalid; loading the starter flow instead.');
+      return null;
+    }
+
+    return flow;
+  } catch (error) {
+    console.warn('Unable to load the saved flow from browser storage.', error);
+    return null;
+  }
+}
+
+function getNextNodeId(nodes) {
+  const largestId = nodes.reduce((largest, node) => {
+    const id = Number(node.id);
+    return Number.isInteger(id) && id >= 3 ? Math.max(largest, id) : largest;
+  }, 2);
+  return largestId + 1;
+}
 
 function WorkflowNode({ data }) {
   return (
@@ -236,14 +286,23 @@ function CanvasPage() {
 }
 
 function CanvasEditor() {
-  const [nodes, setNodes, onNodesChange] = useNodesState(initialNodes);
-  const [edges, setEdges, onEdgesChange] = useEdgesState([
-    { id: 'sensor-average', source: 'sensor', target: 'average' },
-    { id: 'average-alert', source: 'average', target: 'alert' },
-  ]);
+  const [savedFlow] = useState(loadSavedFlow);
+  const [nodes, setNodes, onNodesChange] = useNodesState(savedFlow?.nodes ?? initialNodes);
+  const [edges, setEdges, onEdgesChange] = useEdgesState(savedFlow?.edges ?? initialEdges);
+  const [storageStatus, setStorageStatus] = useState('Saving…');
   const { screenToFlowPosition, fitView } = useReactFlow();
   const canvasRef = useRef(null);
-  const nextNodeId = useRef(3);
+  const nextNodeId = useRef(getNextNodeId(savedFlow?.nodes ?? initialNodes));
+
+  useEffect(() => {
+    try {
+      window.localStorage.setItem(flowStorageKey, JSON.stringify({ nodes, edges }));
+      setStorageStatus('Saved in this browser');
+    } catch (error) {
+      console.error('Unable to save the flow to browser storage.', error);
+      setStorageStatus('Could not save');
+    }
+  }, [nodes, edges]);
 
   const addNode = useCallback((template, position) => {
     setNodes((currentNodes) => [
@@ -300,11 +359,8 @@ function CanvasEditor() {
 
   const resetCanvas = () => {
     setNodes(initialNodes);
-    setEdges([
-      { id: 'sensor-average', source: 'sensor', target: 'average' },
-      { id: 'average-alert', source: 'average', target: 'alert' },
-    ]);
-    nextNodeId.current = 4;
+    setEdges(initialEdges);
+    nextNodeId.current = getNextNodeId(initialNodes);
     requestAnimationFrame(() => fitView({ padding: 0.2 }));
   };
 
@@ -348,6 +404,12 @@ function CanvasEditor() {
           <div className="canvas-title">
             <strong>Untitled flow</strong>
             <span>{nodes.length} nodes <span className="toolbar-divider">/</span> {edges.length} connections</span>
+            <span
+              className={`storage-status${storageStatus === 'Saved in this browser' ? ' storage-status-saved' : storageStatus === 'Could not save' ? ' storage-status-error' : ''}`}
+              role="status"
+            >
+              {storageStatus}
+            </span>
           </div>
           <button className="button button-secondary" type="button" onClick={resetCanvas}>Reset</button>
         </div>
