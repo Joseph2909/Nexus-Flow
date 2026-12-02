@@ -198,6 +198,31 @@ function Overview() {
         </div>
         <Link className="text-link" to="/canvas">Open canvas <span aria-hidden="true">-&gt;</span></Link>
       </div>
+
+      <div className="roadmap-grid" aria-label="Project roadmap">
+        <article className="roadmap-card">
+          <strong>Mid-<br />Project Review</strong>
+        </article>
+        <article className="roadmap-card">
+          <strong>Ingestion Audit:</strong>
+          <p>Demonstrate MongoDB Time-Series collections handling 5,000 writes/sec with minimal storage footprint.</p>
+        </article>
+        <article className="roadmap-card">
+          <strong>Graph Serialization:</strong>
+          <p>Prove the frontend can accurately serialize complex visual graphs into valid JSON for the backend.</p>
+        </article>
+        <article className="roadmap-card">
+          <strong>Week 3</strong>
+        </article>
+        <article className="roadmap-card">
+          <strong>Live Rule Execution:</strong>
+          <p>Connect incoming WebSocket telemetry to the dynamically compiled RxJS rules to evaluate rules in memory.</p>
+        </article>
+        <article className="roadmap-card">
+          <strong>Live Dashboards:</strong>
+          <p>Build real-time Recharts/Chart.js components that stream to WebSocket clients for live data visualization.</p>
+        </article>
+      </div>
     </section>
   );
 }
