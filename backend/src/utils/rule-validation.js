@@ -35,6 +35,9 @@ const validateNodeConfig = (node) => {
     }
 
     if (node.type === "condition" && config !== undefined) {
+        if (config.field !== undefined && !SENSOR_FIELDS.has(config.field)) {
+            return "Condition node field must be temperature, vibration, or pressure";
+        }
         if (config.operator !== undefined &&
             !CONDITION_OPERATORS.has(config.operator)) {
             return "Condition node has an unsupported operator";

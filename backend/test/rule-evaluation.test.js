@@ -1,0 +1,110 @@
+const test = require("node:test");
+const assert = require("node:assert/strict");
+const Rule = require("../src/models/rule.model");
+const RuleExecution = require("../src/models/execution.model");
+const { compileRule } = require("../src/utils/rule-compiler");
+const { evaluateCompiledRule } = require("../src/utils/rule-condition-evaluator");
+const { validateRule } = require("../src/utils/rule-validation");
+
+const workflow = (logicOperator) => ({
+    nodes: [
+        {
+            id: "start",
+            type: "start",
+            position: { x: 0, y: 0 },
+            data: { label: "Start", config: {} }
+        },
+        {
+            id: "temperature",
+            type: "sensor",
+            position: { x: 100, y: 0 },
+            data: { label: "Temperature", config: { field: "temperature" } }
+        },
+        {
+            id: "vibration",
+            type: "sensor",
+            position: { x: 100, y: 100 },
+            data: { label: "Vibration", config: { field: "vibration" } }
+        },
+        {
+            id: "hot",
+            type: "condition",
+            position: { x: 200, y: 0 },
+            data: { label: "Hot", config: { operator: ">", value: 80 } }
+        },
+        {
+            id: "shaking",
+            type: "condition",
+            position: { x: 200, y: 100 },
+            data: { label: "Shaking", config: { operator: ">", value: 4 } }
+        },
+        {
+            id: "combine",
+            type: "logic",
+            position: { x: 300, y: 50 },
+            data: { label: logicOperator, config: { operator: logicOperator } }
+        }
+    ],
+    edges: [
+        { id: "e1", source: "start", target: "temperature" },
+        { id: "e2", source: "start", target: "vibration" },
+        { id: "e3", source: "temperature", target: "hot" },
+        { id: "e4", source: "vibration", target: "shaking" },
+        { id: "e5", source: "hot", target: "combine" },
+        { id: "e6", source: "shaking", target: "combine" }
+    ]
+});
+
+test("compiler binds conditions to their upstream sensor and captures logic inputs", () => {
+    const compiled = compileRule(workflow("OR"));
+
+    assert.deepEqual(
+        compiled.conditions.map(({ nodeId, field }) => ({ nodeId, field })),
+        [
+            { nodeId: "hot", field: "temperature" },
+            { nodeId: "shaking", field: "vibration" }
+        ]
+    );
+    assert.deepEqual(compiled.logic, [{
+        nodeId: "combine",
+        operator: "OR",
+        conditionIds: ["hot", "shaking"]
+    }]);
+});
+
+test("AND and OR combine condition results correctly", () => {
+    const telemetry = { temperature: 90, vibration: 2 };
+    const andResult = evaluateCompiledRule(compileRule(workflow("AND")), telemetry);
+    const orResult = evaluateCompiledRule(compileRule(workflow("OR")), telemetry);
+
+    assert.equal(andResult.passed, false);
+    assert.equal(orResult.passed, true);
+    assert.equal(orResult.conditionResults[1].field, "vibration");
+});
+
+test("execution records reference rules and telemetry documents by ObjectId", () => {
+    assert.equal(RuleExecution.schema.path("ruleId").options.ref, Rule.modelName);
+    assert.equal(RuleExecution.schema.path("ruleId").instance, "ObjectId");
+    assert.equal(RuleExecution.schema.path("telemetryId").instance, "ObjectId");
+    assert.equal(RuleExecution.schema.options.collection, "rule_executions");
+});
+
+test("rule validation rejects unsupported condition sensor fields", () => {
+    const rule = {
+        name: "Invalid field",
+        workflow: {
+            nodes: [{
+                id: "condition",
+                type: "condition",
+                position: { x: 0, y: 0 },
+                data: {
+                    label: "Invalid",
+                    config: { field: "humidity", operator: ">", value: 20 }
+                }
+            }],
+            edges: []
+        }
+    };
+
+    assert.match(validateRule(rule), /Condition node field/);
+});

@@ -1,4 +1,5 @@
 const RuleExecution = require("../models/execution.model");
+const mongoose = require("mongoose");
 
 const getExecutions = async (req, res) => {
     try {
@@ -15,7 +16,28 @@ const getExecutions = async (req, res) => {
             });
         }
 
-        const executions = await RuleExecution.find({})
+        const filter = {};
+        if (req.query.ruleId !== undefined) {
+            if (!mongoose.isValidObjectId(req.query.ruleId)) {
+                return res.status(400).json({
+                    success: false,
+                    message: "Invalid ruleId"
+                });
+            }
+            filter.ruleId = req.query.ruleId;
+        }
+
+        if (req.query.deviceId !== undefined) {
+            if (typeof req.query.deviceId !== "string" || !req.query.deviceId.trim()) {
+                return res.status(400).json({
+                    success: false,
+                    message: "deviceId must be a non-empty string"
+                });
+            }
+            filter.deviceId = req.query.deviceId.trim();
+        }
+
+        const executions = await RuleExecution.find(filter)
             .sort({ createdAt: -1 })
             .limit(requestedLimit)
             .lean();

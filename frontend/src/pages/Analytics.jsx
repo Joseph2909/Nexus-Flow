@@ -23,7 +23,7 @@ function Analytics() {
             try {
                 const response = await getTelemetry({
                     deviceId,
-                    limit: 50,
+                    limit: 7,
                     signal: controller.signal,
                 });
 

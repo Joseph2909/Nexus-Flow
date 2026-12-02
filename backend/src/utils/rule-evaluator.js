@@ -1,17 +1,6 @@
 const Rule = require("../models/rule.model");
 const RuleExecution = require("../models/execution.model");
-
-const compare = (actual, operator, expected) => {
-    switch (operator) {
-        case ">": return actual > expected;
-        case "<": return actual < expected;
-        case ">=": return actual >= expected;
-        case "<=": return actual <= expected;
-        case "==": return actual == expected;
-        case "!=": return actual != expected;
-        default: return false;
-    }
-};
+const { evaluateCompiledRule } = require("./rule-condition-evaluator");
 
 const evaluateEnabledRules = async (telemetry) => {
     const rules = await Rule.find({ enabled: true }).lean();
@@ -31,35 +20,16 @@ const evaluateEnabledRules = async (telemetry) => {
             continue;
         }
 
-        const sensorFields = compiled?.sensors?.length
-            ? compiled.sensors
-            : ["temperature", "vibration", "pressure"];
-
-        const conditions = compiled?.conditions || [];
-        let passed = conditions.length > 0;
-
-        for (const condition of conditions) {
-            let conditionPassed = false;
-
-            for (const field of sensorFields) {
-                const actual = telemetry[field];
-                if (typeof actual === "number" &&
-                    compare(actual, condition.operator, condition.value)) {
-                    conditionPassed = true;
-                    break;
-                }
-            }
-
-            passed = passed && conditionPassed;
-        }
+        const evaluation = evaluateCompiledRule(compiled || {}, telemetry);
+        const status = evaluation.passed ? "passed" : "failed";
 
         const execution = await RuleExecution.create({
             ruleId: rule._id,
             ruleName: rule.name,
             telemetryId: telemetry.id,
             deviceId: telemetry.deviceId,
-            status: passed ? "passed" : "failed",
-            result: passed ? "Rule conditions matched" : "Rule conditions did not match",
+            status,
+            result: evaluation,
             startedAt: new Date(),
             completedAt: new Date()
         });
@@ -68,7 +38,7 @@ const evaluateEnabledRules = async (telemetry) => {
             ruleId: rule._id,
             ruleName: rule.name,
             status: execution.status,
-            result: execution.result,
+            result: evaluation,
             executionId: execution._id
         });
     }

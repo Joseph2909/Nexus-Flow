@@ -269,12 +269,31 @@ The evaluation:
 6. Emits `telemetry:new` and `rule:execution` Socket.IO events.
 
 The backend exposes `GET /api/executions?limit=50` for retrieving recent
-execution-history records. The Analytics page subscribes to live telemetry
+execution-history records. Optional `ruleId` and `deviceId` filters are also
+supported. The Analytics page subscribes to live telemetry
 events and refreshes on a ten-second fallback interval. The Dashboard subscribes
 to telemetry and rule-execution events and refreshes backend/rule/device status.
 
 The backend uses `MONGO_URI` when configured and falls back to
 `mongodb://127.0.0.1:27017/nexusflow` for local development.
+
+### Week 3 — Day 3
+
+The Analytics page requests the latest seven readings and uses Recharts to
+display temperature, vibration, and pressure with matching reading counts.
+Rule compilation binds a condition to its nearest upstream sensor field, or
+temperature when no sensor node is connected. Condition comparisons require
+finite numeric readings and use strict equality.
+
+A logic node combines all upstream condition nodes with its configured `AND`
+or `OR` operator. Logic groups and any ungrouped conditions are combined using
+`AND`. Each execution record stores the per-condition and per-logic outcomes,
+and `ruleId` and `telemetryId` are ObjectId references to their persisted
+documents. Execution history can be filtered by rule and device.
+
+Day 3 tests cover sensor binding, AND/OR evaluation, invalid sensor fields,
+execution schema references, frontend lint/build, and a live MongoDB ingestion
+test confirming the execution references the exact telemetry record.
 
 ## 8. Database Testing
 

@@ -15,7 +15,7 @@ function TelemetryChart({ data, dataKey, color = '#3478e5', title }) {
         <section className="telemetry-chart">
             <div className="telemetry-chart-heading">
                 <h3>{title}</h3>
-                <span>Last 7 readings</span>
+                <span>Last {data.length} readings</span>
             </div>
 
             <div className="telemetry-chart-area">

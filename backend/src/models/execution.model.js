@@ -5,8 +5,7 @@ const executionSchema = new mongoose.Schema(
         ruleId: {
             type: mongoose.Schema.Types.ObjectId,
             ref: "Rule",
-            required: true,
-            index: true
+            required: true
         },
         ruleName: {
             type: String,
@@ -14,7 +13,7 @@ const executionSchema = new mongoose.Schema(
             trim: true
         },
         telemetryId: {
-            type: mongoose.Schema.Types.Mixed,
+            type: mongoose.Schema.Types.ObjectId,
             default: null
         },
         deviceId: {
