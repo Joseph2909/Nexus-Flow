@@ -295,6 +295,29 @@ Day 3 tests cover sensor binding, AND/OR evaluation, invalid sensor fields,
 execution schema references, frontend lint/build, and a live MongoDB ingestion
 test confirming the execution references the exact telemetry record.
 
+### Week 3 — Days 4 and 5
+
+Telemetry-triggered dynamic execution now persists a record for each enabled
+rule evaluation, including device-mismatch skips. The record contains the
+condition outcomes, logic-group results, and action readiness; external SMS or
+webhook delivery is not performed here and remains Week 4 work.
+
+After persistence, the backend emits a `rule:execution` Socket.IO event for
+each execution and a `telemetry:new` event for each reading. The workspace
+includes an Execution History page that fetches the latest records, shows
+condition/action details, and refreshes on execution events with a polling
+fallback. Execution history supports filtering by rule and device.
+
+Execution records use ObjectId references for rules and telemetry. The
+`rule_executions` indexes support latest-history queries globally, by rule, and
+by device.
+
+Verification: backend unit tests cover workflow evaluation and execution
+relationships. A live test confirmed a passing OR rule generated a stored
+execution and Socket.IO event, the event ID matched the fetched execution, and
+the execution telemetry reference matched the exact stored telemetry record.
+Temporary verification rule, execution, and telemetry documents were removed.
+
 ## 8. Database Testing
 
 The following tests were performed:

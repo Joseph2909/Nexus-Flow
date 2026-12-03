@@ -53,7 +53,7 @@ const executionSchema = new mongoose.Schema(
 );
 
 executionSchema.index({ ruleId: 1, createdAt: -1 });
-executionSchema.index({ status: 1, createdAt: -1 });
 executionSchema.index({ deviceId: 1, createdAt: -1 });
+executionSchema.index({ createdAt: -1 });
 
 module.exports = mongoose.model("RuleExecution", executionSchema);

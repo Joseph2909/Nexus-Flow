@@ -62,8 +62,13 @@ const evaluateCompiledRule = (compiled, telemetry) => {
         .map((result) => result.passed);
     const groupsPassed = logicResults.map((result) => result.passed);
     const passed = [...groupsPassed, ...ungroupedResults].every(Boolean);
+    const actionResults = (compiled.actions || []).map((action) => ({
+        nodeId: action.nodeId,
+        actionType: action.actionType,
+        status: passed ? "ready" : "not_matched"
+    }));
 
-    return { passed, conditionResults, logicResults };
+    return { passed, conditionResults, logicResults, actionResults };
 };
 
 module.exports = { evaluateCompiledRule };

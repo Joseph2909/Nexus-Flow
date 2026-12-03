@@ -43,6 +43,12 @@ const workflow = (logicOperator) => ({
             type: "logic",
             position: { x: 300, y: 50 },
             data: { label: logicOperator, config: { operator: logicOperator } }
+        },
+        {
+            id: "notify",
+            type: "action",
+            position: { x: 400, y: 50 },
+            data: { label: "Notify", config: { actionType: "notification" } }
         }
     ],
     edges: [
@@ -51,7 +57,8 @@ const workflow = (logicOperator) => ({
         { id: "e3", source: "temperature", target: "hot" },
         { id: "e4", source: "vibration", target: "shaking" },
         { id: "e5", source: "hot", target: "combine" },
-        { id: "e6", source: "shaking", target: "combine" }
+        { id: "e6", source: "shaking", target: "combine" },
+        { id: "e7", source: "combine", target: "notify" }
     ]
 });
 
@@ -80,6 +87,8 @@ test("AND and OR combine condition results correctly", () => {
     assert.equal(andResult.passed, false);
     assert.equal(orResult.passed, true);
     assert.equal(orResult.conditionResults[1].field, "vibration");
+    assert.equal(andResult.actionResults[0].status, "not_matched");
+    assert.equal(orResult.actionResults[0].status, "ready");
 });
 
 test("execution records reference rules and telemetry documents by ObjectId", () => {
@@ -87,6 +96,11 @@ test("execution records reference rules and telemetry documents by ObjectId", ()
     assert.equal(RuleExecution.schema.path("ruleId").instance, "ObjectId");
     assert.equal(RuleExecution.schema.path("telemetryId").instance, "ObjectId");
     assert.equal(RuleExecution.schema.options.collection, "rule_executions");
+    assert.deepEqual(RuleExecution.schema.indexes().map(([fields]) => fields), [
+        { ruleId: 1, createdAt: -1 },
+        { deviceId: 1, createdAt: -1 },
+        { createdAt: -1 }
+    ]);
 });
 
 test("rule validation rejects unsupported condition sensor fields", () => {

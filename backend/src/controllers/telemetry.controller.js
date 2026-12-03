@@ -90,6 +90,7 @@ const ingestTelemetry = async (req, res) => {
 
         const db = mongoose.connection.db;
 
+        const timestamp = new Date();
         const result = await db.collection("telemetry").insertOne({
             metadata: {
                 deviceId
@@ -97,7 +98,7 @@ const ingestTelemetry = async (req, res) => {
             temperature,
             vibration,
             pressure,
-            timestamp: new Date()
+            timestamp
         });
 
         const reading = {
@@ -106,24 +107,23 @@ const ingestTelemetry = async (req, res) => {
             temperature,
             vibration,
             pressure,
-            timestamp: new Date()
+            timestamp
         };
 
-        const ruleResults = await evaluateEnabledRules(reading);
+        const ruleResults = await evaluateEnabledRules(
+            reading,
+            req.app.locals.io
+        );
 
         req.app.locals.io?.emit("telemetry:new", reading);
-        req.app.locals.io?.emit("rule:execution", {
-            deviceId,
-            timestamp: reading.timestamp,
-            results: ruleResults
-        });
 
         return res.status(201).json({
             success: true,
             message: "Telemetry data saved successfully",
             data: {
-                ...reading
-            }
+                ...reading,
+                ruleResults
+            },
         });
 
     } catch (error) {

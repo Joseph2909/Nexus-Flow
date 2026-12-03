@@ -18,6 +18,7 @@ import './WorkspaceLayout.css';
 const menuItems = [
     { name: 'Dashboard', icon: LayoutDashboard, path: '/dashboard' },
     { name: 'Rule Builder', icon: Workflow, path: '/rule-builder' },
+    { name: 'Execution History', icon: Activity, path: '/executions' },
     { name: 'Devices', icon: Cpu },
     { name: 'Analytics', icon: ChartNoAxesColumn, path: '/analytics' },
     { name: 'Settings', icon: Settings },

@@ -6,6 +6,7 @@ import Register from './pages/Register';
 import Dashboard from './pages/Dashboard';
 import RuleBuilder from './pages/RuleBuilder';
 import Analytics from './pages/Analytics';
+import ExecutionHistory from './pages/ExecutionHistory';
 import WorkspaceLayout from './layouts/WorkspaceLayout';
 
 function App() {
@@ -25,6 +26,7 @@ function App() {
                 <Route path="/dashboard" element={<Dashboard />} />
                 <Route path="/rule-builder" element={<RuleBuilder />} />
                 <Route path="/analytics" element={<Analytics />} />
+                <Route path="/executions" element={<ExecutionHistory />} />
             </Route>
 
             {/* Unknown Routes */}
