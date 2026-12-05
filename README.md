@@ -18,3 +18,5 @@ npm run dev
 - Use the canvas controls to zoom and pan, and Reset to restore the starter flow.
 
 Run `npm run build` to create a production build.
+
+Use **Compile** on the canvas to validate the graph and preview its deterministic execution order. Run `npm test` to verify compiler behavior. RxJS execution is not implemented yet.

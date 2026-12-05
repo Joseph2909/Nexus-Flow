@@ -15,6 +15,7 @@ import {
 } from '@xyflow/react';
 import { BrowserRouter, Link, NavLink, Navigate, Route, Routes, useLocation } from 'react-router-dom';
 import '@xyflow/react/dist/style.css';
+import { compileFlow } from './logicCompiler.js';
 import './styles.css';
 
 const initialNodes = [
@@ -343,6 +344,7 @@ function CanvasEditor() {
     savedFlow ? cloneEdges(savedFlow.edges) : cloneEdges(initialEdges),
   );
   const [storageStatus, setStorageStatus] = useState('Saving…');
+  const [compileStatus, setCompileStatus] = useState('');
   const { screenToFlowPosition, fitView } = useReactFlow();
   const canvasRef = useRef(null);
   const nextNodeId = useRef(getNextNodeId(savedFlow?.nodes ?? initialNodes));
@@ -417,6 +419,16 @@ function CanvasEditor() {
     requestAnimationFrame(() => fitView({ padding: 0.2 }));
   };
 
+  const compileCurrentFlow = () => {
+    try {
+      const plan = compileFlow({ nodes, edges });
+      setCompileStatus(`Compiled order: ${plan.map((step) => step.id).join(' -> ') || 'empty'}`);
+    } catch (error) {
+      const message = error instanceof Error ? error.message : String(error);
+      setCompileStatus(`Compile failed: ${message}`);
+    }
+  };
+
   return (
     <section className="canvas-page">
       <aside className="node-library">
@@ -463,8 +475,19 @@ function CanvasEditor() {
             >
               {storageStatus}
             </span>
+            {compileStatus && (
+              <span
+                className={`compile-status${compileStatus.startsWith('Compile failed:') ? ' compile-status-error' : ''}`}
+                role="status"
+              >
+                {compileStatus}
+              </span>
+            )}
           </div>
-          <button className="button button-secondary" type="button" onClick={resetCanvas}>Reset</button>
+          <div className="canvas-toolbar-actions">
+            <button className="button button-secondary" type="button" onClick={compileCurrentFlow}>Compile</button>
+            <button className="button button-secondary" type="button" onClick={resetCanvas}>Reset</button>
+          </div>
         </div>
 
         <div

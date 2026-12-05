@@ -626,6 +626,21 @@ a {
   color: #c45151;
 }
 
+.compile-status {
+  overflow-wrap: anywhere;
+  color: #6259d9 !important;
+}
+
+.compile-status-error {
+  color: #c45151 !important;
+}
+
+.canvas-toolbar-actions {
+  display: flex;
+  flex: 0 0 auto;
+  gap: 8px;
+}
+
 .toolbar-divider {
   margin: 0 4px;
   color: #c4c9d1;
