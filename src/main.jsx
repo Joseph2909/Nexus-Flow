@@ -97,6 +97,18 @@ const nodeTypes = {
 
 const flowStorageKey = 'nexus-flow-canvas';
 
+function cloneNodes(nodes) {
+  return nodes.map((node) => ({
+    ...node,
+    position: { ...node.position },
+    data: { ...node.data },
+  }));
+}
+
+function cloneEdges(edges) {
+  return edges.map((edge) => ({ ...edge }));
+}
+
 function loadSavedFlow() {
   try {
     const storedFlow = window.localStorage.getItem(flowStorageKey);
@@ -111,16 +123,25 @@ function loadSavedFlow() {
       Number.isFinite(node.position.x) &&
       Number.isFinite(node.position.y) &&
       node.data &&
-      typeof node.data === 'object'
+      typeof node.data === 'object' &&
+      typeof node.data.label === 'string' &&
+      node.data.label.trim().length > 0
     );
+    const nodeIds = validNodes ? new Set(flow.nodes.map((node) => node.id)) : new Set();
+    const uniqueNodeIds = validNodes && nodeIds.size === flow.nodes.length;
+    const edgeIds = new Set();
     const validEdges = Array.isArray(flow.edges) && flow.edges.every((edge) =>
       edge &&
       typeof edge.id === 'string' &&
       typeof edge.source === 'string' &&
-      typeof edge.target === 'string'
+      typeof edge.target === 'string' &&
+      nodeIds.has(edge.source) &&
+      nodeIds.has(edge.target) &&
+      !edgeIds.has(edge.id) &&
+      Boolean(edgeIds.add(edge.id))
     );
 
-    if (!validNodes || !validEdges) {
+    if (!validNodes || !uniqueNodeIds || !validEdges) {
       console.warn('Saved flow data is invalid; loading the starter flow instead.');
       return null;
     }
@@ -133,11 +154,17 @@ function loadSavedFlow() {
 }
 
 function getNextNodeId(nodes) {
-  const largestId = nodes.reduce((largest, node) => {
+  const usedIds = new Set(nodes.map((node) => String(node.id)));
+  let candidate = nodes.reduce((largest, node) => {
     const id = Number(node.id);
-    return Number.isInteger(id) && id >= 3 ? Math.max(largest, id) : largest;
-  }, 2);
-  return largestId + 1;
+    return Number.isInteger(id) && id >= 0 ? Math.max(largest, id) : largest;
+  }, 2) + 1;
+
+  while (usedIds.has(String(candidate))) {
+    candidate += 1;
+  }
+
+  return candidate;
 }
 
 function WorkflowNode({ id, data }) {
@@ -309,8 +336,12 @@ function CanvasPage() {
 
 function CanvasEditor() {
   const [savedFlow] = useState(loadSavedFlow);
-  const [nodes, setNodes, onNodesChange] = useNodesState(savedFlow?.nodes ?? initialNodes);
-  const [edges, setEdges, onEdgesChange] = useEdgesState(savedFlow?.edges ?? initialEdges);
+  const [nodes, setNodes, onNodesChange] = useNodesState(
+    savedFlow ? cloneNodes(savedFlow.nodes) : cloneNodes(initialNodes),
+  );
+  const [edges, setEdges, onEdgesChange] = useEdgesState(
+    savedFlow ? cloneEdges(savedFlow.edges) : cloneEdges(initialEdges),
+  );
   const [storageStatus, setStorageStatus] = useState('Saving…');
   const { screenToFlowPosition, fitView } = useReactFlow();
   const canvasRef = useRef(null);
@@ -380,8 +411,8 @@ function CanvasEditor() {
   };
 
   const resetCanvas = () => {
-    setNodes(initialNodes);
-    setEdges(initialEdges);
+    setNodes(cloneNodes(initialNodes));
+    setEdges(cloneEdges(initialEdges));
     nextNodeId.current = getNextNodeId(initialNodes);
     requestAnimationFrame(() => fitView({ padding: 0.2 }));
   };
