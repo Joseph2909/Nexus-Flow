@@ -5,6 +5,7 @@ const RuleExecution = require("../src/models/execution.model");
 const { compileRule } = require("../src/utils/rule-compiler");
 const { evaluateCompiledRule } = require("../src/utils/rule-condition-evaluator");
 const { validateRule } = require("../src/utils/rule-validation");
+const { getExecutions } = require("../src/controllers/execution.controller");
 
 const workflow = (logicOperator) => ({
     nodes: [
@@ -121,4 +122,46 @@ test("rule validation rejects unsupported condition sensor fields", () => {
     };
 
     assert.match(validateRule(rule), /Condition node field/);
+});
+
+test("execution history rejects invalid limits and filters", async () => {
+    const createResponse = () => {
+        const response = {
+            statusCode: null,
+            body: null,
+            status(code) {
+                this.statusCode = code;
+                return this;
+            },
+            json(body) {
+                this.body = body;
+                return this;
+            }
+        };
+        return response;
+    };
+
+    const invalidLimitResponse = createResponse();
+    await getExecutions(
+        { query: { limit: "many" } },
+        invalidLimitResponse
+    );
+    assert.equal(invalidLimitResponse.statusCode, 400);
+    assert.match(invalidLimitResponse.body.message, /Limit/);
+
+    const invalidRuleResponse = createResponse();
+    await getExecutions(
+        { query: { ruleId: "not-an-object-id" } },
+        invalidRuleResponse
+    );
+    assert.equal(invalidRuleResponse.statusCode, 400);
+    assert.equal(invalidRuleResponse.body.message, "Invalid ruleId");
+
+    const invalidDeviceResponse = createResponse();
+    await getExecutions(
+        { query: { deviceId: "   " } },
+        invalidDeviceResponse
+    );
+    assert.equal(invalidDeviceResponse.statusCode, 400);
+    assert.match(invalidDeviceResponse.body.message, /deviceId/);
 });

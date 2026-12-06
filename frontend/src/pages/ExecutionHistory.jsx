@@ -18,12 +18,23 @@ function ExecutionHistory() {
     const [loading, setLoading] = useState(true);
     const [error, setError] = useState('');
     const [socketConnected, setSocketConnected] = useState(false);
+    const [ruleId, setRuleId] = useState('');
+    const [deviceId, setDeviceId] = useState('');
+    const [appliedFilters, setAppliedFilters] = useState({
+        ruleId: '',
+        deviceId: '',
+    });
 
     useEffect(() => {
         const controller = new AbortController();
         const socket = io(import.meta.env.VITE_SOCKET_URL || 'http://localhost:5000');
         const requestExecutions = () => {
-            getRuleExecutions({ limit: 50, signal: controller.signal })
+            getRuleExecutions({
+                limit: 50,
+                ruleId: appliedFilters.ruleId || undefined,
+                deviceId: appliedFilters.deviceId || undefined,
+                signal: controller.signal,
+            })
                 .then((response) => {
                     if (!controller.signal.aborted) {
                         setExecutions(response.data.data);
@@ -57,7 +68,21 @@ function ExecutionHistory() {
             window.clearInterval(refreshTimer);
             socket.disconnect();
         };
-    }, []);
+    }, [appliedFilters]);
+
+    const applyFilters = (event) => {
+        event.preventDefault();
+        setAppliedFilters({
+            ruleId: ruleId.trim(),
+            deviceId: deviceId.trim(),
+        });
+    };
+
+    const clearFilters = () => {
+        setRuleId('');
+        setDeviceId('');
+        setAppliedFilters({ ruleId: '', deviceId: '' });
+    };
 
     return (
         <main className="execution-history-page">
@@ -70,6 +95,33 @@ function ExecutionHistory() {
                     {socketConnected ? 'Live updates connected' : 'Connecting to live updates'}
                 </span>
             </header>
+
+            <form className="execution-history-filters" onSubmit={applyFilters}>
+                <label>
+                    <span>Rule ID</span>
+                    <input
+                        type="text"
+                        value={ruleId}
+                        onChange={(event) => setRuleId(event.target.value)}
+                        placeholder="24-character MongoDB ID"
+                    />
+                </label>
+                <label>
+                    <span>Device ID</span>
+                    <input
+                        type="text"
+                        value={deviceId}
+                        onChange={(event) => setDeviceId(event.target.value)}
+                        placeholder="TURBINE-001"
+                    />
+                </label>
+                <button type="submit">Apply filters</button>
+                {(appliedFilters.ruleId || appliedFilters.deviceId) && (
+                    <button type="button" className="execution-history-clear" onClick={clearFilters}>
+                        Clear
+                    </button>
+                )}
+            </form>
 
             {loading && (
                 <p className="execution-history-message" role="status">

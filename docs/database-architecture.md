@@ -318,6 +318,18 @@ execution and Socket.IO event, the event ID matched the fetched execution, and
 the execution telemetry reference matched the exact stored telemetry record.
 Temporary verification rule, execution, and telemetry documents were removed.
 
+### Week 3 — Day 6
+
+The execution-history workspace now exposes rule and device filters in
+addition to the backend query support. Filters are included in live refresh
+requests and polling fallback requests, and can be cleared without changing
+the Socket.IO subscription.
+
+Week 3 integration QA covers rule compilation/evaluation, execution ObjectId
+relationships and indexes, invalid execution-history query parameters,
+frontend lint/build, live telemetry ingestion, execution persistence, Socket.IO
+delivery, and responsive Dashboard/Analytics/Execution History layouts.
+
 ## 8. Database Testing
 
 The following tests were performed:
