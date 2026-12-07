@@ -38,7 +38,7 @@ const initialNodes = [
         data: {
             label: 'Send Alert',
             description: 'Notify the team',
-            config: { actionType: 'webhook' },
+            config: { actionType: 'notification', message: 'A NexusFlow rule matched.' },
         },
         type: 'action',
     },

@@ -330,6 +330,19 @@ relationships and indexes, invalid execution-history query parameters,
 frontend lint/build, live telemetry ingestion, execution persistence, Socket.IO
 delivery, and responsive Dashboard/Analytics/Execution History layouts.
 
+## 12. Week 4 Action Delivery — Day 1
+
+The rule engine now dispatches matched action nodes after evaluation. Webhook
+actions support HTTP/HTTPS URLs with POST, PUT, or PATCH delivery and a five-
+second timeout. Notification actions emit a `rule:notification` Socket.IO event;
+the Dashboard adds each event to its notification list.
+
+SMS actions require `phoneNumber` in the action configuration and use an
+optional `SMS_WEBHOOK_URL` HTTP bridge. When the bridge is not configured, the
+execution explicitly records `not_configured` instead of falsely reporting
+delivery. Webhook and SMS failures are persisted in action results for
+execution-history visibility.
+
 ## 8. Database Testing
 
 The following tests were performed:

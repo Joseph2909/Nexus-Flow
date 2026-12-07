@@ -6,6 +6,7 @@ const { compileRule } = require("../src/utils/rule-compiler");
 const { evaluateCompiledRule } = require("../src/utils/rule-condition-evaluator");
 const { validateRule } = require("../src/utils/rule-validation");
 const { getExecutions } = require("../src/controllers/execution.controller");
+const { dispatchActions } = require("../src/utils/action-dispatcher");
 
 const workflow = (logicOperator) => ({
     nodes: [
@@ -164,4 +165,91 @@ test("execution history rejects invalid limits and filters", async () => {
     );
     assert.equal(invalidDeviceResponse.statusCode, 400);
     assert.match(invalidDeviceResponse.body.message, /deviceId/);
+});
+
+test("action dispatcher emits notification actions and reports SMS configuration", async () => {
+    const originalSmsWebhookUrl = process.env.SMS_WEBHOOK_URL;
+    delete process.env.SMS_WEBHOOK_URL;
+    const notifications = [];
+    const io = {
+        emit(event, payload) {
+            notifications.push({ event, payload });
+        }
+    };
+    const rule = { _id: "507f1f77bcf86cd799439011", name: "High temperature" };
+    const telemetry = {
+        id: "507f1f77bcf86cd799439012",
+        deviceId: "TURBINE-001",
+        temperature: 90
+    };
+
+    const results = await dispatchActions({
+        rule,
+        telemetry,
+        io,
+        evaluation: {
+            passed: true,
+            actionResults: [
+                {
+                    nodeId: "notify",
+                    actionType: "notification",
+                    config: { message: "Temperature exceeded 80" },
+                    status: "ready"
+                },
+                {
+                    nodeId: "sms",
+                    actionType: "sms",
+                    config: { phoneNumber: "+15551234567" },
+                    status: "ready"
+                }
+            ]
+        }
+    });
+
+    assert.equal(notifications[0].event, "rule:notification");
+    assert.equal(notifications[0].payload.message, "Temperature exceeded 80");
+    assert.equal(results[0].status, "delivered");
+    assert.equal(results[1].status, "not_configured");
+
+    if (originalSmsWebhookUrl === undefined) {
+        delete process.env.SMS_WEBHOOK_URL;
+    } else {
+        process.env.SMS_WEBHOOK_URL = originalSmsWebhookUrl;
+    }
+});
+
+test("rule validation requires webhook URLs and SMS recipients", () => {
+    const webhookRule = {
+        name: "Webhook",
+        workflow: {
+            nodes: [{
+                id: "action",
+                type: "action",
+                position: { x: 0, y: 0 },
+                data: {
+                    label: "Notify",
+                    config: { actionType: "webhook", url: "not-a-url" }
+                }
+            }],
+            edges: []
+        }
+    };
+    assert.match(validateRule(webhookRule), /Webhook action url/);
+
+    const smsRule = {
+        name: "SMS",
+        workflow: {
+            nodes: [{
+                id: "action",
+                type: "action",
+                position: { x: 0, y: 0 },
+                data: {
+                    label: "Text",
+                    config: { actionType: "sms", phoneNumber: "" }
+                }
+            }],
+            edges: []
+        }
+    };
+    assert.match(validateRule(smsRule), /phoneNumber/);
 });

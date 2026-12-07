@@ -65,6 +65,7 @@ const evaluateCompiledRule = (compiled, telemetry) => {
     const actionResults = (compiled.actions || []).map((action) => ({
         nodeId: action.nodeId,
         actionType: action.actionType,
+        config: action.config || {},
         status: passed ? "ready" : "not_matched"
     }));
 

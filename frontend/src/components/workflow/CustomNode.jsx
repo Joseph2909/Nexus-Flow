@@ -33,7 +33,7 @@ function CustomNode({ data, type }) {
                 : type === 'logic'
                     ? data.config?.operator || 'AND'
                     : type === 'action'
-                        ? data.config?.actionType || 'Choose action'
+                    ? `${data.config?.actionType || 'Choose action'}${data.config?.url ? `: ${data.config.url}` : ''}`
                         : null;
 
     return (

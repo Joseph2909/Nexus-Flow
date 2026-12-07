@@ -1,6 +1,7 @@
 const Rule = require("../models/rule.model");
 const RuleExecution = require("../models/execution.model");
 const { evaluateCompiledRule } = require("./rule-condition-evaluator");
+const { dispatchActions } = require("./action-dispatcher");
 
 const evaluateEnabledRules = async (telemetry, io) => {
     const rules = await Rule.find({ enabled: true }).lean();
@@ -38,6 +39,13 @@ const evaluateEnabledRules = async (telemetry, io) => {
         }
 
         const evaluation = evaluateCompiledRule(compiled || {}, telemetry);
+        const actionResults = await dispatchActions({
+            rule,
+            telemetry,
+            evaluation,
+            io
+        });
+        evaluation.actionResults = actionResults;
         const status = evaluation.passed ? "passed" : "failed";
 
         const execution = await RuleExecution.create({

@@ -136,7 +136,8 @@ const compileRule = (workflow) => {
         .filter((node) => node.type === "action")
         .map((node) => ({
             nodeId: node.id,
-            actionType: node.data?.config?.actionType
+            actionType: node.data?.config?.actionType,
+            config: node.data?.config || {}
         }));
 
     return {

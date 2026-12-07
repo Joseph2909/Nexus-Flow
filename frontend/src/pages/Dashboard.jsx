@@ -35,6 +35,29 @@ function Dashboard() {
     const [liveTelemetry, setLiveTelemetry] = useState(null);
     const [backendHealthy, setBackendHealthy] = useState(false);
     const [activeRuleCount, setActiveRuleCount] = useState(0);
+    const [notifications, setNotifications] = useState([
+        {
+            id: 1,
+            title: 'Welcome to NexusFlow',
+            message: 'Your workspace is ready to explore.',
+            time: 'Just now',
+            unread: true
+        },
+        {
+            id: 2,
+            title: 'System Status',
+            message: 'All systems are currently operational.',
+            time: '5 minutes ago',
+            unread: true
+        },
+        {
+            id: 3,
+            title: 'Account Update',
+            message: 'Your profile is ready to configure.',
+            time: '1 hour ago',
+            unread: false
+        }
+    ]);
 
     useEffect(() => {
         const socket = io(import.meta.env.VITE_SOCKET_URL || 'http://localhost:5000');
@@ -60,6 +83,18 @@ function Dashboard() {
         loadLiveStatus();
         socket.on('telemetry:new', (reading) => setLiveTelemetry(reading));
         socket.on('rule:execution', loadLiveStatus);
+        socket.on('rule:notification', (notification) => {
+            setNotifications((current) => [
+                {
+                    id: `${Date.now()}-${notification.actionNodeId || 'rule'}`,
+                    title: notification.ruleName || 'Automation rule executed',
+                    message: notification.message || 'A rule matched incoming telemetry.',
+                    time: 'Just now',
+                    unread: true,
+                },
+                ...current,
+            ].slice(0, 20));
+        });
         const refreshTimer = window.setInterval(loadLiveStatus, 15000);
 
         return () => {
@@ -165,30 +200,6 @@ function Dashboard() {
     const [searchQuery, setSearchQuery] = useState('');
     const [notificationOpen, setNotificationOpen] = useState(false);
     const [profileOpen, setProfileOpen] = useState(false);
-
-    const [notifications, setNotifications] = useState([
-        {
-            id: 1,
-            title: 'Welcome to NexusFlow',
-            message: 'Your workspace is ready to explore.',
-            time: 'Just now',
-            unread: true
-        },
-        {
-            id: 2,
-            title: 'System Status',
-            message: 'All systems are currently operational.',
-            time: '5 minutes ago',
-            unread: true
-        },
-        {
-            id: 3,
-            title: 'Account Update',
-            message: 'Your profile is ready to configure.',
-            time: '1 hour ago',
-            unread: false
-        }
-    ]);
 
     const headerRef = useRef(null);
 

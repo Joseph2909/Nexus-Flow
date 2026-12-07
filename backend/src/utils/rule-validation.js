@@ -12,6 +12,18 @@ const SENSOR_FIELDS = new Set(["temperature", "vibration", "pressure"]);
 const CONDITION_OPERATORS = new Set([">", "<", ">=", "<=", "==", "!="]);
 const LOGIC_OPERATORS = new Set(["AND", "OR"]);
 const ACTION_TYPES = new Set(["webhook", "sms", "notification"]);
+const WEBHOOK_METHODS = new Set(["POST", "PUT", "PATCH"]);
+const isHttpUrl = (value) => {
+    if (typeof value !== "string" || !value.trim()) {
+        return false;
+    }
+    try {
+        const url = new URL(value);
+        return url.protocol === "http:" || url.protocol === "https:";
+    } catch {
+        return false;
+    }
+};
 
 const isObject = (value) =>
     value !== null && typeof value === "object" && !Array.isArray(value);
@@ -53,9 +65,31 @@ const validateNodeConfig = (node) => {
         return "Logic node operator must be AND or OR";
     }
 
-    if (node.type === "action" && config?.actionType !== undefined &&
-        !ACTION_TYPES.has(config.actionType)) {
-        return "Action node actionType must be webhook, sms, or notification";
+    if (node.type === "action" && config?.actionType !== undefined) {
+        if (!ACTION_TYPES.has(config.actionType)) {
+            return "Action node actionType must be webhook, sms, or notification";
+        }
+        if (config.actionType === "webhook") {
+            if (!isHttpUrl(config.url)) {
+                return "Webhook action url must be a valid HTTP or HTTPS URL";
+            }
+            if (config.method !== undefined &&
+                !WEBHOOK_METHODS.has(String(config.method).toUpperCase())) {
+                return "Webhook action method must be POST, PUT, or PATCH";
+            }
+            if (config.headers !== undefined && !isObject(config.headers)) {
+                return "Webhook action headers must be an object";
+            }
+        }
+        if (config.actionType === "sms" &&
+            (typeof config.phoneNumber !== "string" || !config.phoneNumber.trim())) {
+            return "SMS action phoneNumber is required";
+        }
+        if (config.actionType === "notification" &&
+            (config.message !== undefined &&
+                (typeof config.message !== "string" || !config.message.trim()))) {
+            return "Notification action message must be a non-empty string";
+        }
     }
 
     return null;

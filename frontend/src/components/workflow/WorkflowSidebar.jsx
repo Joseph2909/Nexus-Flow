@@ -84,7 +84,7 @@ const workflowGroups = [
                 description: 'Trigger an automation action',
                 icon: Zap,
                 color: 'purple',
-                config: { actionType: 'webhook' },
+                config: { actionType: 'notification', message: 'A NexusFlow rule matched.' },
             },
         ],
     },
