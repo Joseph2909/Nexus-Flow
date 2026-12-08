@@ -343,6 +343,19 @@ execution explicitly records `not_configured` instead of falsely reporting
 delivery. Webhook and SMS failures are persisted in action results for
 execution-history visibility.
 
+## 13. Week 4 Action Reliability — Day 2
+
+Webhook and SMS action delivery now supports bounded retries. A rule action can
+configure `retryCount` from 0 to 3 and `retryDelayMs` from 0 to 5000.
+Transient network failures and HTTP 5xx responses are retried with an
+incremental delay; HTTP 4xx responses fail immediately. Delivery results
+include the final HTTP status, error, and attempt count.
+
+The backend exposes `POST /api/actions/test` for testing a notification,
+webhook, or SMS action without creating telemetry or execution documents.
+The Rule Builder action configuration panel provides the same test action
+surface and displays delivered, failed, or not-configured results.
+
 ## 8. Database Testing
 
 The following tests were performed:

@@ -69,6 +69,16 @@ const validateNodeConfig = (node) => {
         if (!ACTION_TYPES.has(config.actionType)) {
             return "Action node actionType must be webhook, sms, or notification";
         }
+        if (config.retryCount !== undefined &&
+            (!Number.isInteger(config.retryCount) || config.retryCount < 0 || config.retryCount > 3)) {
+            return "Action retryCount must be an integer from 0 to 3";
+        }
+        if (config.retryDelayMs !== undefined &&
+            (!Number.isInteger(config.retryDelayMs) ||
+                config.retryDelayMs < 0 ||
+                config.retryDelayMs > 5000)) {
+            return "Action retryDelayMs must be an integer from 0 to 5000";
+        }
         if (config.actionType === "webhook") {
             if (!isHttpUrl(config.url)) {
                 return "Webhook action url must be a valid HTTP or HTTPS URL";

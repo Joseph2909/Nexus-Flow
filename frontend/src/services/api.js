@@ -30,4 +30,6 @@ export const getRuleExecutions = ({ limit = 50, ruleId, deviceId, signal } = {})
         signal,
     });
 
+export const testAction = (payload) => api.post('/actions/test', payload);
+
 export default api;

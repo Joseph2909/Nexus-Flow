@@ -6,7 +6,10 @@ const { compileRule } = require("../src/utils/rule-compiler");
 const { evaluateCompiledRule } = require("../src/utils/rule-condition-evaluator");
 const { validateRule } = require("../src/utils/rule-validation");
 const { getExecutions } = require("../src/controllers/execution.controller");
-const { dispatchActions } = require("../src/utils/action-dispatcher");
+const {
+    dispatchActions,
+    requestWithRetry
+} = require("../src/utils/action-dispatcher");
 
 const workflow = (logicOperator) => ({
     nodes: [
@@ -252,4 +255,53 @@ test("rule validation requires webhook URLs and SMS recipients", () => {
         }
     };
     assert.match(validateRule(smsRule), /phoneNumber/);
+});
+
+test("action delivery retries transient HTTP 5xx responses", async () => {
+    const originalFetch = global.fetch;
+    let attempts = 0;
+    global.fetch = async () => {
+        attempts += 1;
+        return attempts < 3
+            ? { ok: false, status: 503 }
+            : { ok: true, status: 200 };
+    };
+
+    try {
+        const result = await requestWithRetry({
+            url: "https://example.com/hook",
+            action: {
+                config: { retryCount: 2, retryDelayMs: 0 }
+            },
+            label: "Webhook",
+            options: { method: "POST", body: "{}" }
+        });
+        assert.equal(result.status, "delivered");
+        assert.equal(result.attempts, 3);
+    } finally {
+        global.fetch = originalFetch;
+    }
+});
+
+test("action validation bounds retry settings", () => {
+    const rule = {
+        name: "Retry",
+        workflow: {
+            nodes: [{
+                id: "action",
+                type: "action",
+                position: { x: 0, y: 0 },
+                data: {
+                    label: "Notify",
+                    config: {
+                        actionType: "notification",
+                        retryCount: 4,
+                        retryDelayMs: 100
+                    }
+                }
+            }],
+            edges: []
+        }
+    };
+    assert.match(validateRule(rule), /retryCount/);
 });

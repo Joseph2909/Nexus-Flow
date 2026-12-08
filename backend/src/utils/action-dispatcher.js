@@ -9,36 +9,78 @@ const buildPayload = (rule, telemetry, action) => ({
     message: action.config?.message || `${rule.name} matched telemetry from ${telemetry.deviceId}`
 });
 
+const sleep = (milliseconds) =>
+    new Promise((resolve) => setTimeout(resolve, milliseconds));
+
+const requestWithRetry = async ({ url, options, action, label }) => {
+    const retryCount = Number.isInteger(action.config?.retryCount)
+        ? action.config.retryCount
+        : 0;
+    const retryDelayMs = Number.isInteger(action.config?.retryDelayMs)
+        ? action.config.retryDelayMs
+        : 250;
+    let attempt = 0;
+
+    while (attempt <= retryCount) {
+        const controller = new AbortController();
+        const timeout = setTimeout(() => controller.abort(), 5000);
+        try {
+            const response = await fetch(url, {
+                ...options,
+                signal: controller.signal
+            });
+
+            const shouldRetry = !response.ok &&
+                response.status >= 500 &&
+                attempt < retryCount;
+            if (shouldRetry) {
+                attempt += 1;
+                await sleep(retryDelayMs * attempt);
+                continue;
+            }
+
+            return {
+                status: response.ok ? "delivered" : "failed",
+                httpStatus: response.status,
+                error: response.ok ? null : `${label} returned HTTP ${response.status}`,
+                attempts: attempt + 1
+            };
+        } catch (error) {
+            if (attempt < retryCount && error.name !== "AbortError") {
+                attempt += 1;
+                await sleep(retryDelayMs * attempt);
+                continue;
+            }
+
+            return {
+                status: "failed",
+                httpStatus: null,
+                error: error.name === "AbortError"
+                    ? `${label} request timed out`
+                    : error.message,
+                attempts: attempt + 1
+            };
+        } finally {
+            clearTimeout(timeout);
+        }
+    }
+};
+
 const dispatchWebhook = async (payload, action) => {
     const method = String(action.config?.method || "POST").toUpperCase();
-    const controller = new AbortController();
-    const timeout = setTimeout(() => controller.abort(), 5000);
-
-    try {
-        const response = await fetch(action.config.url, {
+    return requestWithRetry({
+        url: action.config.url,
+        action,
+        label: "Webhook",
+        options: {
             method,
             headers: {
                 "Content-Type": "application/json",
                 ...(action.config?.headers || {})
             },
-            body: JSON.stringify(payload),
-            signal: controller.signal
-        });
-
-        return {
-            status: response.ok ? "delivered" : "failed",
-            httpStatus: response.status,
-            error: response.ok ? null : `Webhook returned HTTP ${response.status}`
-        };
-    } catch (error) {
-        return {
-            status: "failed",
-            httpStatus: null,
-            error: error.name === "AbortError" ? "Webhook request timed out" : error.message
-        };
-    } finally {
-        clearTimeout(timeout);
-    }
+            body: JSON.stringify(payload)
+        }
+    });
 };
 
 const dispatchSms = async (payload, action) => {
@@ -51,32 +93,19 @@ const dispatchSms = async (payload, action) => {
         };
     }
 
-    const controller = new AbortController();
-    const timeout = setTimeout(() => controller.abort(), 5000);
-    try {
-        const response = await fetch(smsWebhookUrl, {
+    return requestWithRetry({
+        url: smsWebhookUrl,
+        action,
+        label: "SMS bridge",
+        options: {
             method: "POST",
             headers: { "Content-Type": "application/json" },
             body: JSON.stringify({
                 ...payload,
                 phoneNumber: action.config.phoneNumber
-            }),
-            signal: controller.signal
-        });
-        return {
-            status: response.ok ? "delivered" : "failed",
-            httpStatus: response.status,
-            error: response.ok ? null : `SMS bridge returned HTTP ${response.status}`
-        };
-    } catch (error) {
-        return {
-            status: "failed",
-            httpStatus: null,
-            error: error.name === "AbortError" ? "SMS request timed out" : error.message
-        };
-    } finally {
-        clearTimeout(timeout);
-    }
+            })
+        }
+    });
 };
 
 const dispatchActions = async ({ rule, telemetry, evaluation, io }) => {
@@ -111,4 +140,4 @@ const dispatchActions = async ({ rule, telemetry, evaluation, io }) => {
     return actionResults;
 };
 
-module.exports = { dispatchActions };
+module.exports = { dispatchActions, requestWithRetry };

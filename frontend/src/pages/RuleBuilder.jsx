@@ -1,7 +1,7 @@
 import { useCallback, useState } from 'react';
 import WorkflowCanvas from '../components/workflow/WorkflowCanvas';
 import WorkflowSidebar from '../components/workflow/WorkflowSidebar';
-import { createRule, updateRule } from '../services/api';
+import { createRule, testAction, updateRule } from '../services/api';
 
 import './RuleBuilder.css';
 
@@ -13,6 +13,7 @@ function RuleBuilder() {
     const [ruleId, setRuleId] = useState('');
     const [saving, setSaving] = useState(false);
     const [saveMessage, setSaveMessage] = useState('');
+    const [actionTestMessage, setActionTestMessage] = useState('');
     const [selectedNode, setSelectedNode] = useState(null);
 
     const handleWorkflowChange = useCallback((nextWorkflow) => {
@@ -58,6 +59,35 @@ function RuleBuilder() {
             );
         } finally {
             setSaving(false);
+        }
+    };
+
+    const handleTestAction = async () => {
+        if (!selectedNode || selectedNode.node.type !== 'action') {
+            return;
+        }
+
+        setActionTestMessage('Testing action...');
+        try {
+            const response = await testAction({
+                actionType: selectedNode.node.data.config?.actionType,
+                config: selectedNode.node.data.config || {},
+                telemetry: {
+                    deviceId: 'TEST-DEVICE',
+                    temperature: 75,
+                    vibration: 3,
+                    pressure: 1.8,
+                },
+            });
+            setActionTestMessage(
+                `Test result: ${response.data.data.status}${response.data.data.error
+                    ? ` — ${response.data.data.error}`
+                    : ''}`
+            );
+        } catch (error) {
+            setActionTestMessage(
+                error.response?.data?.message || 'Unable to test action.'
+            );
         }
     };
 
@@ -153,6 +183,16 @@ function RuleBuilder() {
                                 }}
                             />
                         </label>
+                        {selectedNode.node.type === 'action' && (
+                            <div className="node-action-test">
+                                <button type="button" onClick={handleTestAction}>
+                                    Test action
+                                </button>
+                                {actionTestMessage && (
+                                    <p role="status">{actionTestMessage}</p>
+                                )}
+                            </div>
+                        )}
                     </aside>
                 )}
             </div>

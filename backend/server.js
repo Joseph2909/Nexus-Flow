@@ -10,6 +10,7 @@ const connectDB = require("./src/config/db");
 const telemetryRoutes = require("./src/routes/telemetry.routes");
 const ruleRoutes = require("./src/routes/rule.routes");
 const executionRoutes = require("./src/routes/execution.routes");
+const actionRoutes = require("./src/routes/action.routes");
 
 const app = express();
 const httpServer = http.createServer(app);
@@ -37,6 +38,7 @@ app.use("/api/telemetry", telemetryRoutes);
 // Rule API
 app.use("/api/rules", ruleRoutes);
 app.use("/api/executions", executionRoutes);
+app.use("/api/actions", actionRoutes);
 
 io.on("connection", (socket) => {
     socket.on("disconnect", () => {});
