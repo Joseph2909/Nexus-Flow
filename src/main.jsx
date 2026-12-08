@@ -184,7 +184,10 @@ function WorkflowNode({ id, data }) {
   };
 
   return (
-    <div className={`flow-node flow-node-${data.category}`}>
+    <div
+      className={`flow-node flow-node-${data.category}`}
+      data-runtime-state={data.runtimeState || ''}
+    >
       {data.category !== 'dataSource' && <Handle type="target" position={Position.Top} />}
       <div className="flow-node-heading">
         <span className="flow-node-icon" aria-hidden="true">{data.icon}</span>
@@ -345,9 +348,17 @@ function CanvasEditor() {
   );
   const [storageStatus, setStorageStatus] = useState('Saving…');
   const [compileStatus, setCompileStatus] = useState('');
+  const [runStatus, setRunStatus] = useState('');
+  const [activeNodeId, setActiveNodeId] = useState(null);
+  const [completedNodeIds, setCompletedNodeIds] = useState([]);
   const { screenToFlowPosition, fitView } = useReactFlow();
   const canvasRef = useRef(null);
   const nextNodeId = useRef(getNextNodeId(savedFlow?.nodes ?? initialNodes));
+  const runTimerRef = useRef(null);
+
+  useEffect(() => () => {
+    if (runTimerRef.current) window.clearTimeout(runTimerRef.current);
+  }, []);
 
   useEffect(() => {
     try {
@@ -413,8 +424,12 @@ function CanvasEditor() {
   };
 
   const resetCanvas = () => {
+    if (runTimerRef.current) window.clearTimeout(runTimerRef.current);
     setNodes(cloneNodes(initialNodes));
     setEdges(cloneEdges(initialEdges));
+    setActiveNodeId(null);
+    setCompletedNodeIds([]);
+    setRunStatus('');
     nextNodeId.current = getNextNodeId(initialNodes);
     requestAnimationFrame(() => fitView({ padding: 0.2 }));
   };
@@ -428,6 +443,60 @@ function CanvasEditor() {
       setCompileStatus(`Compile failed: ${message}`);
     }
   };
+
+  const runCurrentFlow = () => {
+    if (runTimerRef.current) window.clearTimeout(runTimerRef.current);
+
+    try {
+      const plan = compileFlow({ nodes, edges });
+      setCompileStatus(`Compiled order: ${plan.map((step) => step.id).join(' -> ') || 'empty'}`);
+      setActiveNodeId(null);
+      setCompletedNodeIds([]);
+
+      if (plan.length === 0) {
+        setRunStatus('No steps to run');
+        return;
+      }
+
+      let index = 0;
+      const runNextStep = () => {
+        if (index >= plan.length) {
+          setActiveNodeId(null);
+          setCompletedNodeIds(plan.map((item) => item.id));
+          setRunStatus(`Finished ${plan.length} step${plan.length === 1 ? '' : 's'}`);
+          runTimerRef.current = null;
+          return;
+        }
+
+        const step = plan[index];
+        setActiveNodeId(step.id);
+        setCompletedNodeIds(plan.slice(0, index).map((item) => item.id));
+        setRunStatus(`Running ${step.data.label || step.id}`);
+        index += 1;
+        runTimerRef.current = window.setTimeout(runNextStep, 700);
+      };
+
+      runNextStep();
+    } catch (error) {
+      const message = error instanceof Error ? error.message : String(error);
+      setActiveNodeId(null);
+      setCompletedNodeIds([]);
+      setCompileStatus(`Compile failed: ${message}`);
+      setRunStatus('');
+    }
+  };
+
+  const runtimeNodes = nodes.map((node) => ({
+    ...node,
+    data: {
+      ...node.data,
+      runtimeState: node.id === activeNodeId
+        ? 'running'
+        : completedNodeIds.includes(node.id)
+          ? 'completed'
+          : '',
+    },
+  }));
 
   return (
     <section className="canvas-page">
@@ -483,8 +552,14 @@ function CanvasEditor() {
                 {compileStatus}
               </span>
             )}
+            {runStatus && (
+              <span className="run-status" role="status">
+                {runStatus}
+              </span>
+            )}
           </div>
           <div className="canvas-toolbar-actions">
+            <button className="button button-primary" type="button" onClick={runCurrentFlow}>Run</button>
             <button className="button button-secondary" type="button" onClick={compileCurrentFlow}>Compile</button>
             <button className="button button-secondary" type="button" onClick={resetCanvas}>Reset</button>
           </div>
@@ -501,7 +576,7 @@ function CanvasEditor() {
         >
           <ReactFlow
             nodeTypes={nodeTypes}
-            nodes={nodes}
+            nodes={runtimeNodes}
             edges={edges}
             onNodesChange={onNodesChange}
             onEdgesChange={onEdgesChange}

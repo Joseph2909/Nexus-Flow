@@ -19,4 +19,4 @@ npm run dev
 
 Run `npm run build` to create a production build.
 
-Use **Compile** on the canvas to validate the graph and preview its deterministic execution order. Run `npm test` to verify compiler behavior. RxJS execution is not implemented yet.
+Use **Compile** on the canvas to validate the graph and preview its deterministic execution order. Use **Run** to preview a small sequential live execution: active and completed nodes are highlighted for each step. Run `npm test` to verify compiler behavior. WebSocket telemetry is not implemented yet.

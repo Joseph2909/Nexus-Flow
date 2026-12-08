@@ -635,6 +635,11 @@ a {
   color: #c45151 !important;
 }
 
+.run-status {
+  color: #168a68 !important;
+  font-weight: 700;
+}
+
 .canvas-toolbar-actions {
   display: flex;
   flex: 0 0 auto;
@@ -702,6 +707,16 @@ a {
 .flow-node-actionTrigger .flow-node-icon {
   background: #e8f8f2;
   color: #24a77e;
+}
+
+.flow-node[data-runtime-state="running"] {
+  border-color: #6259d9;
+  box-shadow: 0 0 0 3px rgba(98, 89, 217, 0.12), 0 5px 16px rgba(34, 39, 68, 0.12);
+}
+
+.flow-node[data-runtime-state="completed"] {
+  border-color: #87ccb5;
+  box-shadow: 0 5px 16px rgba(34, 39, 68, 0.08);
 }
 
 .flow-node-copy {
