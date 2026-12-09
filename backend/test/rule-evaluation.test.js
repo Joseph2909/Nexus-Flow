@@ -8,7 +8,8 @@ const { validateRule } = require("../src/utils/rule-validation");
 const { getExecutions } = require("../src/controllers/execution.controller");
 const {
     dispatchActions,
-    requestWithRetry
+    requestWithRetry,
+    clearActionCooldowns
 } = require("../src/utils/action-dispatcher");
 
 const workflow = (logicOperator) => ({
@@ -304,4 +305,54 @@ test("action validation bounds retry settings", () => {
         }
     };
     assert.match(validateRule(rule), /retryCount/);
+});
+
+test("matching actions can be suppressed by cooldown", async () => {
+    clearActionCooldowns();
+    const notifications = [];
+    const io = {
+        emit(event, payload) {
+            notifications.push({ event, payload });
+        }
+    };
+    const rule = { _id: "507f1f77bcf86cd799439011", name: "Cooldown rule" };
+    const telemetry = { id: "507f1f77bcf86cd799439012", deviceId: "TEST-DEVICE" };
+    const evaluation = {
+        passed: true,
+        actionResults: [{
+            nodeId: "notify",
+            actionType: "notification",
+            config: { message: "Matched", cooldownSeconds: 60 },
+            status: "ready"
+        }]
+    };
+
+    const first = await dispatchActions({ rule, telemetry, evaluation, io });
+    const second = await dispatchActions({ rule, telemetry, evaluation, io });
+
+    assert.equal(first[0].status, "delivered");
+    assert.equal(second[0].status, "suppressed");
+    assert.equal(notifications.length, 1);
+});
+
+test("action validation bounds cooldown settings", () => {
+    const rule = {
+        name: "Cooldown",
+        workflow: {
+            nodes: [{
+                id: "action",
+                type: "action",
+                position: { x: 0, y: 0 },
+                data: {
+                    label: "Notify",
+                    config: {
+                        actionType: "notification",
+                        cooldownSeconds: 86401
+                    }
+                }
+            }],
+            edges: []
+        }
+    };
+    assert.match(validateRule(rule), /cooldownSeconds/);
 });

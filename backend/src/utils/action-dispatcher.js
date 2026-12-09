@@ -12,6 +12,36 @@ const buildPayload = (rule, telemetry, action) => ({
 const sleep = (milliseconds) =>
     new Promise((resolve) => setTimeout(resolve, milliseconds));
 
+const recentDeliveries = new Map();
+
+const actionCooldownKey = (rule, telemetry, action) =>
+    [
+        rule._id?.toString() || rule.name,
+        telemetry.deviceId,
+        action.nodeId,
+        action.actionType
+    ].join(":");
+
+const isActionSuppressed = (rule, telemetry, action, now = Date.now()) => {
+    const cooldownSeconds = Number.isInteger(action.config?.cooldownSeconds)
+        ? action.config.cooldownSeconds
+        : 0;
+    if (cooldownSeconds <= 0) {
+        return false;
+    }
+
+    const key = actionCooldownKey(rule, telemetry, action);
+    const previous = recentDeliveries.get(key);
+    if (previous && now - previous < cooldownSeconds * 1000) {
+        return true;
+    }
+
+    recentDeliveries.set(key, now);
+    return false;
+};
+
+const clearActionCooldowns = () => recentDeliveries.clear();
+
 const requestWithRetry = async ({ url, options, action, label }) => {
     const retryCount = Number.isInteger(action.config?.retryCount)
         ? action.config.retryCount
@@ -118,6 +148,16 @@ const dispatchActions = async ({ rule, telemetry, evaluation, io }) => {
 
     const actionResults = [];
     for (const action of evaluation.actionResults) {
+        if (isActionSuppressed(rule, telemetry, action)) {
+            actionResults.push({
+                ...action,
+                status: "suppressed",
+                httpStatus: null,
+                error: "Action delivery suppressed by cooldown"
+            });
+            continue;
+        }
+
         const payload = buildPayload(rule, telemetry, action);
         let dispatch;
 
@@ -140,4 +180,9 @@ const dispatchActions = async ({ rule, telemetry, evaluation, io }) => {
     return actionResults;
 };
 
-module.exports = { dispatchActions, requestWithRetry };
+module.exports = {
+    dispatchActions,
+    requestWithRetry,
+    isActionSuppressed,
+    clearActionCooldowns
+};

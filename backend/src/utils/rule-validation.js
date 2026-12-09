@@ -79,6 +79,12 @@ const validateNodeConfig = (node) => {
                 config.retryDelayMs > 5000)) {
             return "Action retryDelayMs must be an integer from 0 to 5000";
         }
+        if (config.cooldownSeconds !== undefined &&
+            (!Number.isInteger(config.cooldownSeconds) ||
+                config.cooldownSeconds < 0 ||
+                config.cooldownSeconds > 86400)) {
+            return "Action cooldownSeconds must be an integer from 0 to 86400";
+        }
         if (config.actionType === "webhook") {
             if (!isHttpUrl(config.url)) {
                 return "Webhook action url must be a valid HTTP or HTTPS URL";

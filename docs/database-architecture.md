@@ -356,6 +356,18 @@ webhook, or SMS action without creating telemetry or execution documents.
 The Rule Builder action configuration panel provides the same test action
 surface and displays delivered, failed, or not-configured results.
 
+## 14. Week 4 Delivery Control — Day 3
+
+Action deliveries now support a `cooldownSeconds` setting from 0 to 86400.
+Repeated matches for the same rule, device, action node, and action type are
+recorded as `suppressed` while the cooldown window is active, preventing
+duplicate notifications, webhooks, and SMS deliveries. Cooldown state is
+in-memory and resets when the backend restarts.
+
+Delivery outcomes remain persisted in rule execution results so the UI can
+distinguish matched, delivered, failed, not-configured, not-matched, and
+suppressed actions.
+
 ## 8. Database Testing
 
 The following tests were performed:
