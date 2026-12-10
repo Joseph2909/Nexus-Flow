@@ -335,6 +335,49 @@ test("matching actions can be suppressed by cooldown", async () => {
     assert.equal(notifications.length, 1);
 });
 
+test("failed action delivery does not start a cooldown", async () => {
+    clearActionCooldowns();
+    const originalFetch = global.fetch;
+    let attempts = 0;
+    global.fetch = async () => {
+        attempts += 1;
+        return attempts === 1
+            ? { ok: false, status: 503 }
+            : { ok: true, status: 200 };
+    };
+
+    try {
+        const input = {
+            rule: { _id: "507f1f77bcf86cd799439013", name: "Retry cooldown" },
+            telemetry: {
+                id: "507f1f77bcf86cd799439014",
+                deviceId: "TEST-DEVICE"
+            },
+            evaluation: {
+                passed: true,
+                actionResults: [{
+                    nodeId: "webhook",
+                    actionType: "webhook",
+                    config: {
+                        url: "https://example.com/hook",
+                        retryCount: 0,
+                        cooldownSeconds: 60
+                    },
+                    status: "ready"
+                }]
+            }
+        };
+
+        const failed = await dispatchActions(input);
+        const delivered = await dispatchActions(input);
+        assert.equal(failed[0].status, "failed");
+        assert.equal(delivered[0].status, "delivered");
+        assert.equal(attempts, 2);
+    } finally {
+        global.fetch = originalFetch;
+    }
+});
+
 test("action validation bounds cooldown settings", () => {
     const rule = {
         name: "Cooldown",

@@ -361,12 +361,17 @@ surface and displays delivered, failed, or not-configured results.
 Action deliveries now support a `cooldownSeconds` setting from 0 to 86400.
 Repeated matches for the same rule, device, action node, and action type are
 recorded as `suppressed` while the cooldown window is active, preventing
-duplicate notifications, webhooks, and SMS deliveries. Cooldown state is
-in-memory and resets when the backend restarts.
+duplicate notifications, webhooks, and SMS deliveries. Cooldowns begin only
+after a successful delivery, so failed actions remain eligible on the next
+matching telemetry. Cooldown state is in-memory and resets when the backend
+restarts.
 
 Delivery outcomes remain persisted in rule execution results so the UI can
 distinguish matched, delivered, failed, not-configured, not-matched, and
-suppressed actions.
+suppressed actions. The Rule Builder now provides typed action settings for
+destination, message, retry policy, and cooldown, while Execution History
+renders each action's delivery result, HTTP status, retry count, and failure
+reason without requiring users to inspect raw JSON.
 
 ## 8. Database Testing
 

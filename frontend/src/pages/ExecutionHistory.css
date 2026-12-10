@@ -155,6 +155,73 @@
     color: #a15c00;
 }
 
+.execution-action-results {
+    display: grid;
+    gap: 8px;
+    margin: 14px 0;
+}
+
+.execution-action-results h3 {
+    margin: 0;
+    color: #526581;
+    font-size: 11px;
+}
+
+.execution-action-result {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 8px 12px;
+    padding: 10px;
+    border: 1px solid #e7edf6;
+    border-radius: 8px;
+    color: #71809a;
+    font-size: 11px;
+}
+
+.execution-action-result > div {
+    display: grid;
+    gap: 3px;
+    margin-right: auto;
+}
+
+.execution-action-result strong {
+    color: #253858;
+    text-transform: capitalize;
+}
+
+.execution-action-result p {
+    flex-basis: 100%;
+    margin: 0;
+}
+
+.action-delivery-status {
+    padding: 4px 8px;
+    border-radius: 20px;
+    background: #eef2f7;
+    color: #526581;
+    font-size: 10px;
+    font-weight: 700;
+    text-transform: capitalize;
+}
+
+.action-delivery-status.delivered {
+    background: #e7f8f0;
+    color: #168657;
+}
+
+.action-delivery-status.failed,
+.action-delivery-status.not_configured {
+    background: #fff1f2;
+    color: #b42318;
+}
+
+.action-delivery-status.suppressed,
+.action-delivery-status.not_matched {
+    background: #fff7e6;
+    color: #a15c00;
+}
+
 .execution-history-meta {
     display: flex;
     flex-wrap: wrap;

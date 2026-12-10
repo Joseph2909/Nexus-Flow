@@ -36,11 +36,25 @@ const isActionSuppressed = (rule, telemetry, action, now = Date.now()) => {
         return true;
     }
 
-    recentDeliveries.set(key, now);
+    if (previous) {
+        recentDeliveries.delete(key);
+    }
     return false;
 };
 
 const clearActionCooldowns = () => recentDeliveries.clear();
+
+const markActionDelivered = (rule, telemetry, action, now = Date.now()) => {
+    const cooldownSeconds = Number.isInteger(action.config?.cooldownSeconds)
+        ? action.config.cooldownSeconds
+        : 0;
+    if (cooldownSeconds > 0) {
+        recentDeliveries.set(
+            actionCooldownKey(rule, telemetry, action),
+            now
+        );
+    }
+};
 
 const requestWithRetry = async ({ url, options, action, label }) => {
     const retryCount = Number.isInteger(action.config?.retryCount)
@@ -176,6 +190,9 @@ const dispatchActions = async ({ rule, telemetry, evaluation, io }) => {
             ...action,
             ...dispatch
         });
+        if (dispatch.status === "delivered") {
+            markActionDelivered(rule, telemetry, action);
+        }
     }
     return actionResults;
 };
@@ -184,5 +201,6 @@ module.exports = {
     dispatchActions,
     requestWithRetry,
     isActionSuppressed,
+    markActionDelivered,
     clearActionCooldowns
 };

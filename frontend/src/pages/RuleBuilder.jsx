@@ -16,6 +16,43 @@ function RuleBuilder() {
     const [actionTestMessage, setActionTestMessage] = useState('');
     const [selectedNode, setSelectedNode] = useState(null);
 
+    const updateActionConfig = (key, value, isNumber = false) => {
+        const config = { ...selectedNode.node.data.config };
+        if (key === 'actionType') {
+            const sharedConfig = Object.fromEntries(
+                ['message', 'retryCount', 'retryDelayMs', 'cooldownSeconds']
+                    .filter((sharedKey) => config[sharedKey] !== undefined)
+                    .map((sharedKey) => [sharedKey, config[sharedKey]])
+            );
+            Object.assign(config, sharedConfig);
+            delete config.url;
+            delete config.method;
+            delete config.phoneNumber;
+        }
+
+        if (isNumber) {
+            if (value === '') {
+                delete config[key];
+            } else {
+                config[key] = Number(value);
+            }
+        } else {
+            config[key] = value;
+        }
+
+        selectedNode.updateConfig(config);
+        setSelectedNode((current) => current
+            ? {
+                ...current,
+                node: {
+                    ...current.node,
+                    data: { ...current.node.data, config },
+                },
+            }
+            : current);
+        setActionTestMessage('');
+    };
+
     const handleWorkflowChange = useCallback((nextWorkflow) => {
         setWorkflow(nextWorkflow);
     }, []);
@@ -157,41 +194,134 @@ function RuleBuilder() {
                             />
                         </label>
                         <p>Type: <strong>{selectedNode.node.type}</strong></p>
-                        <label>
-                            Configuration JSON
-                            <textarea
-                                value={JSON.stringify(selectedNode.node.data.config || {}, null, 2)}
-                                onChange={(event) => {
-                                    try {
-                                        const config = JSON.parse(event.target.value);
-                                        selectedNode.updateConfig(config);
-                                        setSelectedNode((current) => current
-                                            ? {
-                                                ...current,
-                                                node: {
-                                                    ...current.node,
-                                                    data: {
-                                                        ...current.node.data,
-                                                        config,
-                                                    },
-                                                },
-                                            }
-                                            : current);
-                                    } catch {
-                                        // Keep the last valid configuration until JSON is complete.
-                                    }
-                                }}
-                            />
-                        </label>
                         {selectedNode.node.type === 'action' && (
-                            <div className="node-action-test">
-                                <button type="button" onClick={handleTestAction}>
-                                    Test action
-                                </button>
-                                {actionTestMessage && (
-                                    <p role="status">{actionTestMessage}</p>
+                            <>
+                                <label>
+                                    Action type
+                                    <select
+                                        value={selectedNode.node.data.config?.actionType || 'notification'}
+                                        onChange={(event) =>
+                                            updateActionConfig('actionType', event.target.value)
+                                        }
+                                    >
+                                        <option value="notification">Notification</option>
+                                        <option value="webhook">Webhook</option>
+                                        <option value="sms">SMS</option>
+                                    </select>
+                                </label>
+                                {selectedNode.node.data.config?.actionType === 'webhook' && (
+                                    <>
+                                        <label>
+                                            Webhook URL
+                                            <input
+                                                type="url"
+                                                value={selectedNode.node.data.config?.url || ''}
+                                                onChange={(event) => updateActionConfig('url', event.target.value)}
+                                                placeholder="https://example.com/webhook"
+                                            />
+                                        </label>
+                                        <label>
+                                            HTTP method
+                                            <select
+                                                value={selectedNode.node.data.config?.method || 'POST'}
+                                                onChange={(event) => updateActionConfig('method', event.target.value)}
+                                            >
+                                                <option value="POST">POST</option>
+                                                <option value="PUT">PUT</option>
+                                                <option value="PATCH">PATCH</option>
+                                            </select>
+                                        </label>
+                                    </>
                                 )}
-                            </div>
+                                {selectedNode.node.data.config?.actionType === 'sms' && (
+                                    <label>
+                                        Recipient phone number
+                                        <input
+                                            type="tel"
+                                            value={selectedNode.node.data.config?.phoneNumber || ''}
+                                            onChange={(event) => updateActionConfig('phoneNumber', event.target.value)}
+                                            placeholder="+15551234567"
+                                        />
+                                    </label>
+                                )}
+                                <label>
+                                    Message
+                                    <textarea
+                                        value={selectedNode.node.data.config?.message || ''}
+                                        onChange={(event) => updateActionConfig('message', event.target.value)}
+                                        placeholder="Describe the notification"
+                                    />
+                                </label>
+                                <label>
+                                    Retry count (0–3)
+                                    <input
+                                        type="number"
+                                        min="0"
+                                        max="3"
+                                        step="1"
+                                        value={selectedNode.node.data.config?.retryCount ?? 0}
+                                        onChange={(event) => updateActionConfig('retryCount', event.target.value, true)}
+                                    />
+                                </label>
+                                <label>
+                                    Retry delay (ms)
+                                    <input
+                                        type="number"
+                                        min="0"
+                                        max="5000"
+                                        step="1"
+                                        value={selectedNode.node.data.config?.retryDelayMs ?? 250}
+                                        onChange={(event) => updateActionConfig('retryDelayMs', event.target.value, true)}
+                                    />
+                                </label>
+                                <label>
+                                    Cooldown (seconds)
+                                    <input
+                                        type="number"
+                                        min="0"
+                                        max="86400"
+                                        step="1"
+                                        value={selectedNode.node.data.config?.cooldownSeconds ?? 0}
+                                        onChange={(event) => updateActionConfig('cooldownSeconds', event.target.value, true)}
+                                    />
+                                </label>
+                                <div className="node-action-test">
+                                    <button type="button" onClick={handleTestAction}>
+                                        Test action
+                                    </button>
+                                    {actionTestMessage && (
+                                        <p role="status">{actionTestMessage}</p>
+                                    )}
+                                </div>
+                            </>
+                        )}
+                        {selectedNode.node.type !== 'action' && (
+                            <label>
+                                Configuration JSON
+                                <textarea
+                                    value={JSON.stringify(selectedNode.node.data.config || {}, null, 2)}
+                                    onChange={(event) => {
+                                        try {
+                                            const config = JSON.parse(event.target.value);
+                                            selectedNode.updateConfig(config);
+                                            setSelectedNode((current) => current
+                                                ? {
+                                                    ...current,
+                                                    node: {
+                                                        ...current.node,
+                                                        data: {
+                                                            ...current.node.data,
+                                                            config,
+                                                        },
+                                                    },
+                                                }
+                                                : current);
+                                        } catch {
+                                            // Keep the last valid configuration until JSON is complete.
+                                        }
+                                    }}
+                                />
+                            </label>
                         )}
                     </aside>
                 )}

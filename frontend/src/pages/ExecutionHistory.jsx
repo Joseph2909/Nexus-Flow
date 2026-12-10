@@ -163,9 +163,33 @@ function ExecutionHistory() {
                                 <span>Telemetry: {execution.telemetryId || 'Not linked'}</span>
                             </div>
 
+                            {execution.result?.actionResults?.length > 0 && (
+                                <section className="execution-action-results" aria-label="Action delivery results">
+                                    <h3>Action delivery</h3>
+                                    {execution.result.actionResults.map((action) => (
+                                        <div className="execution-action-result" key={action.nodeId}>
+                                            <div>
+                                                <strong>{action.actionType || 'Action'}</strong>
+                                                <span>Node: {action.nodeId}</span>
+                                            </div>
+                                            <span className={`action-delivery-status ${action.status}`}>
+                                                {action.status.replaceAll('_', ' ')}
+                                            </span>
+                                            {action.attempts > 0 && (
+                                                <span>{action.attempts} attempt{action.attempts === 1 ? '' : 's'}</span>
+                                            )}
+                                            {action.httpStatus && <span>HTTP {action.httpStatus}</span>}
+                                            {action.error && (
+                                                <p className="execution-history-error">{action.error}</p>
+                                            )}
+                                        </div>
+                                    ))}
+                                </section>
+                            )}
+
                             {execution.result && (
                                 <details>
-                                    <summary>Evaluation details</summary>
+                                    <summary>Full evaluation details</summary>
                                     <pre>{JSON.stringify(execution.result, null, 2)}</pre>
                                 </details>
                             )}
