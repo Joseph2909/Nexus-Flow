@@ -13,6 +13,7 @@ const sleep = (milliseconds) =>
     new Promise((resolve) => setTimeout(resolve, milliseconds));
 
 const recentDeliveries = new Map();
+const MAX_COOLDOWN_ENTRIES = 10000;
 
 const actionCooldownKey = (rule, telemetry, action) =>
     [
@@ -31,18 +32,49 @@ const isActionSuppressed = (rule, telemetry, action, now = Date.now()) => {
     }
 
     const key = actionCooldownKey(rule, telemetry, action);
-    const previous = recentDeliveries.get(key);
-    if (previous && now - previous < cooldownSeconds * 1000) {
-        return true;
-    }
-
-    if (previous) {
-        recentDeliveries.delete(key);
-    }
-    return false;
+    return (recentDeliveries.get(key) || 0) > now;
 };
 
 const clearActionCooldowns = () => recentDeliveries.clear();
+
+const reserveActionCooldown = (rule, telemetry, action, now = Date.now()) => {
+    const cooldownSeconds = Number.isInteger(action.config?.cooldownSeconds)
+        ? action.config.cooldownSeconds
+        : 0;
+    if (cooldownSeconds <= 0) {
+        return { suppressed: false, key: null };
+    }
+
+    const key = actionCooldownKey(rule, telemetry, action);
+    if ((recentDeliveries.get(key) || 0) > now) {
+        return { suppressed: true, key };
+    }
+
+    recentDeliveries.delete(key);
+    if (recentDeliveries.size >= MAX_COOLDOWN_ENTRIES) {
+        for (const [entryKey, expiresAt] of recentDeliveries) {
+            if (expiresAt <= now) {
+                recentDeliveries.delete(entryKey);
+            }
+        }
+        if (recentDeliveries.size >= MAX_COOLDOWN_ENTRIES) {
+            const oldestKey = recentDeliveries.keys().next().value;
+            if (oldestKey !== undefined) {
+                recentDeliveries.delete(oldestKey);
+            }
+        }
+    }
+
+    recentDeliveries.set(key, now + cooldownSeconds * 1000);
+    return { suppressed: false, key };
+};
+
+const releaseActionCooldown = (rule, telemetry, action) => {
+    if (Number.isInteger(action.config?.cooldownSeconds) &&
+        action.config.cooldownSeconds > 0) {
+        recentDeliveries.delete(actionCooldownKey(rule, telemetry, action));
+    }
+};
 
 const markActionDelivered = (rule, telemetry, action, now = Date.now()) => {
     const cooldownSeconds = Number.isInteger(action.config?.cooldownSeconds)
@@ -51,7 +83,7 @@ const markActionDelivered = (rule, telemetry, action, now = Date.now()) => {
     if (cooldownSeconds > 0) {
         recentDeliveries.set(
             actionCooldownKey(rule, telemetry, action),
-            now
+            now + cooldownSeconds * 1000
         );
     }
 };
@@ -152,7 +184,13 @@ const dispatchSms = async (payload, action) => {
     });
 };
 
-const dispatchActions = async ({ rule, telemetry, evaluation, io }) => {
+const dispatchActions = async ({
+    rule,
+    telemetry,
+    evaluation,
+    io,
+    skipCooldown = false
+}) => {
     if (!evaluation.passed) {
         return evaluation.actionResults.map((action) => ({
             ...action,
@@ -162,7 +200,10 @@ const dispatchActions = async ({ rule, telemetry, evaluation, io }) => {
 
     const actionResults = [];
     for (const action of evaluation.actionResults) {
-        if (isActionSuppressed(rule, telemetry, action)) {
+        const reservation = skipCooldown
+            ? { suppressed: false }
+            : reserveActionCooldown(rule, telemetry, action);
+        if (reservation.suppressed) {
             actionResults.push({
                 ...action,
                 status: "suppressed",
@@ -192,6 +233,8 @@ const dispatchActions = async ({ rule, telemetry, evaluation, io }) => {
         });
         if (dispatch.status === "delivered") {
             markActionDelivered(rule, telemetry, action);
+        } else if (!skipCooldown) {
+            releaseActionCooldown(rule, telemetry, action);
         }
     }
     return actionResults;
@@ -201,6 +244,8 @@ module.exports = {
     dispatchActions,
     requestWithRetry,
     isActionSuppressed,
+    reserveActionCooldown,
+    releaseActionCooldown,
     markActionDelivered,
     clearActionCooldowns
 };

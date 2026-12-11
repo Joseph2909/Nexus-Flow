@@ -371,7 +371,27 @@ distinguish matched, delivered, failed, not-configured, not-matched, and
 suppressed actions. The Rule Builder now provides typed action settings for
 destination, message, retry policy, and cooldown, while Execution History
 renders each action's delivery result, HTTP status, retry count, and failure
-reason without requiring users to inspect raw JSON.
+reason without requiring users to inspect raw JSON. In-process cooldown
+reservations prevent duplicate concurrent deliveries and are released when
+delivery fails. The explicit test-action endpoint bypasses cooldown state.
+
+### Week 4 — Days 4–6 Integration and QA
+
+- **Frontend:** Configure notification, webhook, and SMS actions with typed
+  controls for destination, message, retry policy, and cooldown. Execution
+  History displays action delivery status, attempts, HTTP response, and errors.
+- **Backend:** Apply bounded retry handling and success-only cooldowns.
+  Cooldown reservations serialize matching deliveries within one process,
+  release on failure, and are bypassed by action-test requests.
+- **Database and integration:** Persist each evaluation and its per-action
+  outcomes in `rule_executions`; verify action testing does not create
+  telemetry/execution records and verify live telemetry writes the final
+  delivery result.
+
+Final QA: backend tests cover retry recovery, cooldown suppression, failed
+delivery recovery, concurrent matching events, and test-action cooldown
+bypass. Frontend lint/build and browser checks cover action configuration,
+action test feedback, and execution delivery details.
 
 ## 8. Database Testing
 

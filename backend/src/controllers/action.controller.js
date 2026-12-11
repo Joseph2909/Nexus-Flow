@@ -29,7 +29,8 @@ const testAction = async (req, res) => {
                 pressure: telemetry.pressure
             },
             evaluation,
-            io: req.app.locals.io
+            io: req.app.locals.io,
+            skipCooldown: true
         });
 
         return res.status(200).json({

@@ -9,8 +9,11 @@ const { getExecutions } = require("../src/controllers/execution.controller");
 const {
     dispatchActions,
     requestWithRetry,
+    reserveActionCooldown,
+    isActionSuppressed,
     clearActionCooldowns
 } = require("../src/utils/action-dispatcher");
+const { testAction } = require("../src/controllers/action.controller");
 
 const workflow = (logicOperator) => ({
     nodes: [
@@ -376,6 +379,131 @@ test("failed action delivery does not start a cooldown", async () => {
     } finally {
         global.fetch = originalFetch;
     }
+});
+
+test("in-flight action delivery reserves cooldown against concurrent matches", async () => {
+    clearActionCooldowns();
+    const originalFetch = global.fetch;
+    let resolveFetch;
+    global.fetch = () => new Promise((resolve) => {
+        resolveFetch = resolve;
+    });
+
+    try {
+        const input = {
+            rule: { _id: "507f1f77bcf86cd799439015", name: "Concurrent cooldown" },
+            telemetry: {
+                id: "507f1f77bcf86cd799439016",
+                deviceId: "TEST-DEVICE"
+            },
+            evaluation: {
+                passed: true,
+                actionResults: [{
+                    nodeId: "webhook",
+                    actionType: "webhook",
+                    config: {
+                        url: "https://example.com/hook",
+                        cooldownSeconds: 60
+                    },
+                    status: "ready"
+                }]
+            }
+        };
+
+        const firstPromise = dispatchActions(input);
+        await new Promise((resolve) => setImmediate(resolve));
+        const second = await dispatchActions(input);
+        resolveFetch({ ok: true, status: 200 });
+        const first = await firstPromise;
+
+        assert.equal(first[0].status, "delivered");
+        assert.equal(second[0].status, "suppressed");
+    } finally {
+        global.fetch = originalFetch;
+        clearActionCooldowns();
+    }
+});
+
+test("action test dispatch bypasses configured cooldown", async () => {
+    clearActionCooldowns();
+    const notifications = [];
+    const io = {
+        emit(event) {
+            notifications.push(event);
+        }
+    };
+    const input = {
+        rule: { _id: "507f1f77bcf86cd799439017", name: "Test cooldown" },
+        telemetry: { id: null, deviceId: "TEST-DEVICE" },
+        io,
+        evaluation: {
+            passed: true,
+            actionResults: [{
+                nodeId: "notify",
+                actionType: "notification",
+                config: { cooldownSeconds: 60 },
+                status: "ready"
+            }]
+        }
+    };
+
+    const regular = await dispatchActions(input);
+    const firstTest = await dispatchActions({ ...input, skipCooldown: true });
+    const secondTest = await dispatchActions({ ...input, skipCooldown: true });
+
+    assert.equal(regular[0].status, "delivered");
+    assert.equal(firstTest[0].status, "delivered");
+    assert.equal(secondTest[0].status, "delivered");
+    assert.equal(notifications.length, 3);
+    clearActionCooldowns();
+});
+
+test("cooldown reservations expire at the configured boundary", () => {
+    clearActionCooldowns();
+    const rule = { _id: "507f1f77bcf86cd799439018", name: "Expiry" };
+    const telemetry = { deviceId: "TEST-DEVICE" };
+    const action = {
+        nodeId: "notify",
+        actionType: "notification",
+        config: { cooldownSeconds: 1 }
+    };
+
+    assert.equal(reserveActionCooldown(rule, telemetry, action, 1000).suppressed, false);
+    assert.equal(isActionSuppressed(rule, telemetry, action, 1999), true);
+    assert.equal(reserveActionCooldown(rule, telemetry, action, 2000).suppressed, false);
+    clearActionCooldowns();
+});
+
+test("action test endpoint returns delivery result without persistence", async () => {
+    const response = {
+        statusCode: null,
+        body: null,
+        status(code) {
+            this.statusCode = code;
+            return this;
+        },
+        json(body) {
+            this.body = body;
+            return this;
+        }
+    };
+    const events = [];
+    await testAction({
+        body: {
+            actionType: "notification",
+            config: { message: "Configuration smoke test" },
+            telemetry: { deviceId: "TEST-DEVICE" }
+        },
+        app: {
+            locals: {
+                io: { emit: (event) => events.push(event) }
+            }
+        }
+    }, response);
+
+    assert.equal(response.statusCode, 200);
+    assert.equal(response.body.data.status, "delivered");
+    assert.equal(events[0], "rule:notification");
 });
 
 test("action validation bounds cooldown settings", () => {
