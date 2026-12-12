@@ -3,7 +3,14 @@
 import { useState, useEffect, useRef } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { io } from 'socket.io-client';
-import { getHealth, getRules, getTelemetry } from '../services/api';
+import {
+    getDevices,
+    getHealth,
+    getRuleExecutions,
+    getRules,
+    getTelemetry,
+    logoutAccount,
+} from '../services/api';
 
 import {
     Bell,
@@ -35,6 +42,17 @@ function Dashboard() {
     const [liveTelemetry, setLiveTelemetry] = useState(null);
     const [backendHealthy, setBackendHealthy] = useState(false);
     const [activeRuleCount, setActiveRuleCount] = useState(0);
+    const [ruleCount, setRuleCount] = useState(0);
+    const [deviceCount, setDeviceCount] = useState(0);
+    const [recentActivities, setRecentActivities] = useState([]);
+    const [weeklyTelemetry, setWeeklyTelemetry] = useState([]);
+    const [profileName] = useState(() => {
+        try {
+            return JSON.parse(localStorage.getItem('nexusflow-user') || '{}').name || 'User';
+        } catch {
+            return 'User';
+        }
+    });
     const [notifications, setNotifications] = useState([
         {
             id: 1,
@@ -60,14 +78,19 @@ function Dashboard() {
     ]);
 
     useEffect(() => {
-        const socket = io(import.meta.env.VITE_SOCKET_URL || 'http://localhost:5000');
+        const socket = io(import.meta.env.VITE_SOCKET_URL || 'http://localhost:5000', {
+            auth: { token: localStorage.getItem('nexusflow-token') },
+        });
 
         const loadLiveStatus = async () => {
             try {
-                const [health, telemetry, rules] = await Promise.all([
+                const [health, telemetry, rules, devices, executions, recentTelemetry] = await Promise.all([
                     getHealth(),
                     getTelemetry({ deviceId: 'TURBINE-001', limit: 1 }),
                     getRules(),
+                    getDevices(),
+                    getRuleExecutions({ limit: 4 }),
+                    getTelemetry({ limit: 100 }),
                 ]);
 
                 setBackendHealthy(health.data.success);
@@ -75,6 +98,28 @@ function Dashboard() {
                 setActiveRuleCount(
                     rules.data.data.filter((rule) => rule.enabled).length
                 );
+                setRuleCount(rules.data.count);
+                setDeviceCount(devices.data.count);
+                setRecentActivities(executions.data.data.map((execution) => ({
+                    id: execution._id,
+                    title: `${execution.ruleName} ${execution.status}`,
+                    description: `Device: ${execution.deviceId || 'Not specified'}`,
+                    time: new Date(execution.completedAt || execution.createdAt).toLocaleString(),
+                    type: execution.status === 'passed' ? 'success' : 'warning',
+                })));
+                const now = new Date();
+                const recentDays = Array.from({ length: 7 }, (_, index) => {
+                    const date = new Date(now);
+                    date.setDate(now.getDate() - (6 - index));
+                    const count = recentTelemetry.data.data.filter((reading) =>
+                        new Date(reading.timestamp).toDateString() === date.toDateString()
+                    ).length;
+                    return {
+                        day: date.toLocaleDateString([], { weekday: 'short' }),
+                        count,
+                    };
+                });
+                setWeeklyTelemetry(recentDays);
             } catch {
                 setBackendHealthy(false);
             }
@@ -83,6 +128,7 @@ function Dashboard() {
         loadLiveStatus();
         socket.on('telemetry:new', (reading) => setLiveTelemetry(reading));
         socket.on('rule:execution', loadLiveStatus);
+        socket.on('device:changed', loadLiveStatus);
         socket.on('rule:notification', (notification) => {
             setNotifications((current) => [
                 {
@@ -105,16 +151,16 @@ function Dashboard() {
 
     const summaryCards = [
         {
-            title: 'Total Projects',
-            value: '24',
-            description: 'Across your workspace',
-            change: '+12%',
+            title: 'Total Rules',
+            value: String(ruleCount),
+            description: 'Configured automation rules',
+            change: 'Rules',
             icon: FolderKanban,
             color: 'blue',
         },
         {
-            title: 'Connected Devices',
-            value: liveTelemetry ? '1' : '0',
+            title: 'Registered Devices',
+            value: String(deviceCount),
             description: 'Devices registered',
             change: '+8%',
             icon: Monitor,
@@ -129,54 +175,16 @@ function Dashboard() {
             color: 'orange',
         },
         {
-            title: 'System Uptime',
-            value: '99.9%',
-            description: 'Overall system availability',
-            change: 'Healthy',
+            title: 'System Health',
+            value: backendHealthy ? 'Online' : 'Offline',
+            description: 'API and database status',
+            change: backendHealthy ? 'Healthy' : 'Unavailable',
             icon: Activity,
             color: 'green',
         },
     ];
-    const deviceActivity = [
-        { day: 'Mon', value: 45 },
-        { day: 'Tue', value: 65 },
-        { day: 'Wed', value: 52 },
-        { day: 'Thu', value: 82 },
-        { day: 'Fri', value: 70 },
-        { day: 'Sat', value: 92 },
-        { day: 'Sun', value: 76 },
-    ];
-
-    const recentActivities = [
-        {
-            id: 1,
-            title: 'New device connected',
-            description: 'Temperature Sensor #104 connected',
-            time: '2 minutes ago',
-            type: 'success',
-        },
-        {
-            id: 2,
-            title: 'Automation rule executed',
-            description: 'Temperature monitoring rule completed',
-            time: '15 minutes ago',
-            type: 'info',
-        },
-        {
-            id: 3,
-            title: 'Device alert detected',
-            description: 'Humidity Sensor #208 needs attention',
-            time: '35 minutes ago',
-            type: 'warning',
-        },
-        {
-            id: 4,
-            title: 'System backup completed',
-            description: 'Your workspace backup was successful',
-            time: '1 hour ago',
-            type: 'success',
-        },
-    ];
+    const maxDailyTelemetry = Math.max(...weeklyTelemetry.map((item) => item.count), 0);
+    const recentReadingCount = weeklyTelemetry.reduce((total, item) => total + item.count, 0);
 
     const systemStatuses = [
         {
@@ -235,7 +243,13 @@ function Dashboard() {
     };
 
     const handleLogout = () => {
-        navigate('/login');
+        logoutAccount()
+            .catch((error) => console.error('Sign-out failed:', error))
+            .finally(() => {
+                localStorage.removeItem('nexusflow-token');
+                localStorage.removeItem('nexusflow-user');
+                navigate('/login', { replace: true });
+            });
     };
 
 
@@ -373,12 +387,12 @@ function Dashboard() {
                             >
 
                                 <div className="profile-avatar">
-                                    S
+                                    {profileName.charAt(0).toUpperCase()}
                                 </div>
 
                                 <div className="profile-info">
-                                    <h4>Sathish</h4>
-                                    <p>Administrator</p>
+                                    <h4>{profileName}</h4>
+                                    <p>Workspace member</p>
                                 </div>
 
                                 <ChevronDown
@@ -393,12 +407,12 @@ function Dashboard() {
 
                                     <div className="profile-dropdown-header">
                                         <div className="profile-avatar large">
-                                            S
+                                            {profileName.charAt(0).toUpperCase()}
                                         </div>
 
                                         <div>
-                                            <h4>Sathish</h4>
-                                            <p>Administrator</p>
+                                            <h4>{profileName}</h4>
+                                            <p>Workspace member</p>
                                         </div>
                                     </div>
 
@@ -507,24 +521,28 @@ function Dashboard() {
 
                             <div className="activity-summary">
                                 <div>
-                                    <h2>1,284</h2>
-                                    <span>Total activity this week</span>
+                                    <h2>{recentReadingCount}</h2>
+                                    <span>Readings in the latest 100 records</span>
                                 </div>
 
                                 <span className="activity-growth">
                                     <ArrowUpRight size={15} />
-                                    12.5%
+                                    7 days
                                 </span>
                             </div>
 
                             <div className="activity-chart">
-                                {deviceActivity.map((item) => (
+                                {weeklyTelemetry.map((item) => (
                                     <div className="chart-column" key={item.day}>
                                         <div className="chart-bar-wrapper">
                                             <div
                                                 className="chart-bar"
-                                                style={{ height: `${item.value}%` }}
-                                                title={`${item.value}%`}
+                                                style={{
+                                                    height: `${maxDailyTelemetry
+                                                        ? Math.max(5, Math.round(item.count / maxDailyTelemetry * 100))
+                                                        : 0}%`,
+                                                }}
+                                                title={`${item.count} readings`}
                                             />
                                         </div>
 
@@ -546,6 +564,9 @@ function Dashboard() {
                             </div>
 
                             <div className="recent-activity-list">
+                                {recentActivities.length === 0 && (
+                                    <p className="empty-notifications">No rule executions recorded yet.</p>
+                                )}
                                 {recentActivities.map((activity) => (
                                     <div className="activity-item" key={activity.id}>
                                         <div className={`activity-indicator ${activity.type}`}>
@@ -603,7 +624,7 @@ function Dashboard() {
                                     <h2>Excellent</h2>
                                 </div>
 
-                                <div className="health-score">99.9%</div>
+                                <div className="health-score">{backendHealthy ? 'Healthy' : 'Unavailable'}</div>
                             </div>
                         </div>
 

@@ -393,6 +393,34 @@ delivery recovery, concurrent matching events, and test-action cooldown
 bypass. Frontend lint/build and browser checks cover action configuration,
 action test feedback, and execution delivery details.
 
+## 15. Account and Device Management
+
+The `users` collection stores a normalized unique email, display name, and
+scrypt password salt/hash; password hashes are excluded from default queries.
+Successful registration and login issue random bearer tokens whose SHA-256
+hashes are stored in `user_sessions`. Sessions expire after seven days and are
+removed by MongoDB's TTL index. Logout revokes the active session.
+
+`POST /api/auth/register`, `POST /api/auth/login`, and authenticated
+`POST /api/auth/logout` provide account access. Telemetry, rules, executions,
+actions, and device APIs require a valid session; `GET /api/health` remains
+public. Socket.IO connections are also session-authenticated. The frontend
+stores the issued token and attaches it to API requests and Socket.IO handshakes.
+
+Device metadata uses the existing documented `devices` collection with a
+unique `deviceId`, name/type, building/section, supported sensors, and
+active/inactive/maintenance status. Authenticated `GET`/`POST /api/devices`
+and `PUT`/`DELETE /api/devices/:id` support the responsive Devices workspace.
+Device changes are broadcast as `device:changed`; the Dashboard uses persisted
+device/rule/execution totals instead of hardcoded summary values.
+
+Final integration verification includes credential validation and password
+hashing tests, device metadata/schema tests, authenticated CRUD smoke tests,
+frontend lint/build, and route/browser checks. Authentication is a simple
+single-workspace session layer; production deployments should use HTTPS and
+configure rate limiting, account recovery, and a deployment-specific
+authorization/tenant policy before exposing the service publicly.
+
 ## 8. Database Testing
 
 The following tests were performed:

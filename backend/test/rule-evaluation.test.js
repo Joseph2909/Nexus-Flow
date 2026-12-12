@@ -6,6 +6,13 @@ const { compileRule } = require("../src/utils/rule-compiler");
 const { evaluateCompiledRule } = require("../src/utils/rule-condition-evaluator");
 const { validateRule } = require("../src/utils/rule-validation");
 const { getExecutions } = require("../src/controllers/execution.controller");
+const Device = require("../src/models/device.model");
+const User = require("../src/models/user.model");
+const UserSession = require("../src/models/user-session.model");
+const { validateDevice } = require("../src/utils/device-validation");
+const { validateRegistration, validateLogin } = require("../src/utils/auth-validation");
+const { hashPassword, verifyPassword } = require("../src/utils/auth");
+const requireSocketAuth = require("../src/middleware/require-socket-auth");
 const {
     dispatchActions,
     requestWithRetry,
@@ -526,4 +533,64 @@ test("action validation bounds cooldown settings", () => {
         }
     };
     assert.match(validateRule(rule), /cooldownSeconds/);
+});
+
+test("device validation accepts valid metadata and rejects invalid sensors/status", () => {
+    const device = {
+        deviceId: "TURBINE-001",
+        deviceName: "Turbine 001",
+        deviceType: "Turbine",
+        location: { building: "Factory A", section: "Production" },
+        sensors: ["temperature", "vibration"],
+        status: "active"
+    };
+    assert.equal(validateDevice(device), null);
+    assert.match(validateDevice({ ...device, sensors: ["humidity"] }), /sensors/);
+    assert.match(validateDevice({ ...device, status: "unknown" }), /status/);
+    assert.equal(Device.schema.options.collection, "devices");
+    assert.ok(Device.schema.indexes().some(([fields, options]) =>
+        fields.deviceId === 1 && options.unique === true
+    ));
+});
+
+test("registration and login payload validation enforce credential requirements", () => {
+    assert.equal(validateRegistration({
+        name: "Nexus User",
+        email: "user@example.com",
+        password: "correct horse battery"
+    }), null);
+    assert.match(validateRegistration({
+        name: "Ab",
+        email: "invalid",
+        password: "short"
+    }), /Name/);
+    assert.match(validateLogin({ email: "invalid", password: "" }), /Valid email/);
+    assert.equal(User.schema.path("passwordHash").options.select, false);
+    assert.equal(User.schema.path("email").options.unique, true);
+    assert.equal(UserSession.schema.path("tokenHash").options.unique, true);
+    assert.equal(UserSession.schema.path("expiresAt").options.type, Date);
+    assert.ok(UserSession.schema.indexes().some(([fields, options]) =>
+        fields.expiresAt === 1 && options.expireAfterSeconds === 0
+    ));
+});
+
+test("password hashing verifies only the matching secret", async () => {
+    const credentials = await hashPassword("test password 123");
+    assert.equal(
+        await verifyPassword("test password 123", credentials.salt, credentials.hash),
+        true
+    );
+    assert.equal(
+        await verifyPassword("wrong password 123", credentials.salt, credentials.hash),
+        false
+    );
+});
+
+test("socket authentication rejects connections without a bearer token", async () => {
+    let middlewareError;
+    await requireSocketAuth(
+        { handshake: { auth: {} }, data: {} },
+        (error) => { middlewareError = error; }
+    );
+    assert.equal(middlewareError.message, "Authentication required");
 });

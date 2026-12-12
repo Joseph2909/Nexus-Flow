@@ -1,6 +1,6 @@
 
 import { useState } from 'react';
-import { Link } from 'react-router-dom';
+import { Link, useNavigate } from 'react-router-dom';
 
 import {
     Network,
@@ -10,6 +10,7 @@ import {
     Eye,
     EyeOff
 } from 'lucide-react';
+import { registerAccount } from '../services/api';
 
 import './Register.css';
 
@@ -28,6 +29,8 @@ function Register() {
 
     const [errors, setErrors] = useState({});
     const [successMessage, setSuccessMessage] = useState('');
+    const [submitting, setSubmitting] = useState(false);
+    const navigate = useNavigate();
 
     // Handle Input Changes
     const handleChange = (e) => {
@@ -99,22 +102,30 @@ function Register() {
     };
 
     // Handle Registration
-    const handleRegister = (e) => {
+    const handleRegister = async (e) => {
 
         e.preventDefault();
 
         setSuccessMessage('');
 
         if (validateForm()) {
-
-            setSuccessMessage(
-                'Registration details validated successfully! Backend connection is pending.'
-            );
-
-            console.log('Validated registration data:', {
-                name: formData.name.trim(),
-                email: formData.email.trim()
-            });
+            setSubmitting(true);
+            try {
+                const response = await registerAccount({
+                    name: formData.name.trim(),
+                    email: formData.email.trim(),
+                    password: formData.password,
+                });
+                localStorage.setItem('nexusflow-token', response.data.data.token);
+                localStorage.setItem('nexusflow-user', JSON.stringify(response.data.data.user));
+                navigate('/dashboard', { replace: true });
+            } catch (error) {
+                setSuccessMessage(
+                    error.response?.data?.message || 'Unable to create your account. Please try again.'
+                );
+            } finally {
+                setSubmitting(false);
+            }
         }
     };
 
@@ -283,14 +294,14 @@ function Register() {
 
                     {/* Success Message */}
                     {successMessage && (
-                        <div className="register-success" role="status">
+                        <div className="register-success register-error" role="alert">
                             {successMessage}
                         </div>
                     )}
 
                     {/* Submit */}
-                    <button type="submit" className="register-button">
-                        Create Account <span>→</span>
+                    <button type="submit" className="register-button" disabled={submitting}>
+                        {submitting ? 'Creating account…' : 'Create Account'} <span>→</span>
                     </button>
 
                 </form>

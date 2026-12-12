@@ -13,13 +13,14 @@ import {
     X,
 } from 'lucide-react';
 
+import { logoutAccount } from '../services/api';
 import './WorkspaceLayout.css';
 
 const menuItems = [
     { name: 'Dashboard', icon: LayoutDashboard, path: '/dashboard' },
     { name: 'Rule Builder', icon: Workflow, path: '/rule-builder' },
     { name: 'Execution History', icon: Activity, path: '/executions' },
-    { name: 'Devices', icon: Cpu },
+    { name: 'Devices', icon: Cpu, path: '/devices' },
     { name: 'Analytics', icon: ChartNoAxesColumn, path: '/analytics' },
     { name: 'Settings', icon: Settings },
 ];
@@ -27,6 +28,18 @@ const menuItems = [
 function WorkspaceLayout() {
     const [sidebarOpen, setSidebarOpen] = useState(false);
     const navigate = useNavigate();
+
+    const handleLogout = async () => {
+        try {
+            await logoutAccount();
+        } catch (error) {
+            console.error('Sign-out request failed:', error);
+        } finally {
+            localStorage.removeItem('nexusflow-token');
+            localStorage.removeItem('nexusflow-user');
+            navigate('/login', { replace: true });
+        }
+    };
 
     return (
         <div className="workspace-layout">
@@ -75,7 +88,7 @@ function WorkspaceLayout() {
                     <button
                         type="button"
                         className="workspace-nav-item workspace-logout"
-                        onClick={() => navigate('/login')}
+                        onClick={handleLogout}
                     >
                         <LogOut size={19} />
                         <span>Logout</span>

@@ -7,7 +7,39 @@ const api = axios.create({
     },
 });
 
+api.interceptors.request.use((config) => {
+    const token = localStorage.getItem('nexusflow-token');
+    if (token) {
+        config.headers.Authorization = `Bearer ${token}`;
+    }
+    return config;
+});
+
+api.interceptors.response.use(
+    (response) => response,
+    (error) => {
+        const requestUrl = error.config?.url || '';
+        if (
+            error.response?.status === 401 &&
+            !requestUrl.includes('/auth/login') &&
+            !requestUrl.includes('/auth/register')
+        ) {
+            localStorage.removeItem('nexusflow-token');
+            localStorage.removeItem('nexusflow-user');
+            window.location.assign('/login');
+        }
+        return Promise.reject(error);
+    }
+);
+
 export const getHealth = () => api.get('/health');
+export const registerAccount = (account) => api.post('/auth/register', account);
+export const loginAccount = (credentials) => api.post('/auth/login', credentials);
+export const logoutAccount = () => api.post('/auth/logout');
+export const getDevices = () => api.get('/devices');
+export const createDevice = (device) => api.post('/devices', device);
+export const updateDevice = (id, device) => api.put(`/devices/${id}`, device);
+export const deleteDevice = (id) => api.delete(`/devices/${id}`);
 
 export const ingestTelemetry = (telemetry) =>
     api.post('/telemetry', telemetry);

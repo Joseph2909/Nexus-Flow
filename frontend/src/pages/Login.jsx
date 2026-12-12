@@ -1,14 +1,14 @@
 
 import { useState } from 'react';
-import { Link } from 'react-router-dom';
+import { Link, useNavigate } from 'react-router-dom';
 import {
     Network,
     Mail,
     Lock,
     Eye,
-    EyeOff,
-    Code2
+    EyeOff
 } from 'lucide-react';
+import { loginAccount } from '../services/api';
 
 import './Login.css';
 
@@ -22,6 +22,8 @@ function Login() {
 
     const [errors, setErrors] = useState({});
     const [successMessage, setSuccessMessage] = useState('');
+    const [submitting, setSubmitting] = useState(false);
+    const navigate = useNavigate();
 
     const handleChange = (e) => {
         const { name, value } = e.target;
@@ -65,19 +67,28 @@ function Login() {
         return Object.keys(newErrors).length === 0;
     };
 
-    const handleLogin = (e) => {
+    const handleLogin = async (e) => {
         e.preventDefault();
 
         setSuccessMessage('');
 
         if (validateForm()) {
-            setSuccessMessage(
-                'Validation successful! Backend authentication is not connected yet.'
-            );
-
-            console.log('Validated login data:', {
-                email: formData.email.trim()
-            });
+            setSubmitting(true);
+            try {
+                const response = await loginAccount({
+                    email: formData.email.trim(),
+                    password: formData.password,
+                });
+                localStorage.setItem('nexusflow-token', response.data.data.token);
+                localStorage.setItem('nexusflow-user', JSON.stringify(response.data.data.user));
+                navigate('/dashboard', { replace: true });
+            } catch (error) {
+                setSuccessMessage(
+                    error.response?.data?.message || 'Unable to sign in. Please try again.'
+                );
+            } finally {
+                setSubmitting(false);
+            }
         }
     };
 
@@ -152,40 +163,21 @@ function Login() {
 
                     <div className="login-options">
                         <label>
-                            <input type="checkbox" />
-                            Remember me
+                            Sign in to manage your NexusFlow workspace
                         </label>
-
-                        <Link to="/forgot-password">
-                            Forgot password?
-                        </Link>
                     </div>
 
                     {successMessage && (
-                        <div className="login-success" role="status">
+                        <div className="login-success login-error" role="alert">
                             {successMessage}
                         </div>
                     )}
 
-                    <button type="submit" className="login-button">
-                        Sign In <span>→</span>
+                    <button type="submit" className="login-button" disabled={submitting}>
+                        {submitting ? 'Signing in…' : 'Sign In'} <span>→</span>
                     </button>
 
                 </form>
-
-                <div className="login-divider">
-                    <span>or continue with</span>
-                </div>
-
-                <div className="social-login">
-                    <button type="button" aria-label="Google login">
-                        <span className="google-icon">G</span>
-                    </button>
-
-                    <button type="button" aria-label="GitHub login">
-                        <Code2 size={21} />
-                    </button>
-                </div>
 
                 <div className="login-footer">
                     Don't have an account?

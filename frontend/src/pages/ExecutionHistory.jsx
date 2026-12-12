@@ -27,7 +27,9 @@ function ExecutionHistory() {
 
     useEffect(() => {
         const controller = new AbortController();
-        const socket = io(import.meta.env.VITE_SOCKET_URL || 'http://localhost:5000');
+        const socket = io(import.meta.env.VITE_SOCKET_URL || 'http://localhost:5000', {
+            auth: { token: localStorage.getItem('nexusflow-token') },
+        });
         const requestExecutions = () => {
             getRuleExecutions({
                 limit: 50,
