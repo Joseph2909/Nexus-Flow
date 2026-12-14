@@ -7,6 +7,7 @@ import {
     Square,
     Workflow,
     Zap,
+    Calculator,
 } from 'lucide-react';
 
 import './CustomNode.css';
@@ -20,6 +21,7 @@ function CustomNode({ data, type }) {
         sensor: Gauge,
         condition: GitBranch,
         logic: Workflow,
+        math: Calculator,
         action: Zap,
         end: Square,
     };
@@ -30,6 +32,8 @@ function CustomNode({ data, type }) {
             ? data.config?.field || 'Choose sensor'
             : type === 'condition'
                 ? `${data.config?.operator || '> '} ${data.config?.value ?? 'set value'}`
+                : type === 'math'
+                    ? `${data.config?.operator || 'multiply'} ${data.config?.value ?? 1}`
                 : type === 'logic'
                     ? data.config?.operator || 'AND'
                     : type === 'action'

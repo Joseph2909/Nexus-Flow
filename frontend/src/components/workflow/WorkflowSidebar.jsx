@@ -7,6 +7,7 @@ import {
     Zap,
     Square,
     GripVertical,
+    Calculator,
 } from 'lucide-react';
 
 import './WorkflowSidebar.css';
@@ -57,6 +58,14 @@ const workflowGroups = [
     {
         label: 'Logic',
         components: [
+            {
+                type: 'math',
+                label: 'Math Operation',
+                description: 'Transform a sensor value',
+                icon: Calculator,
+                color: 'purple',
+                config: { operator: 'multiply', value: 1 },
+            },
             {
                 type: 'condition',
                 label: 'Condition',

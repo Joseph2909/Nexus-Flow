@@ -16,7 +16,7 @@ function RuleBuilder() {
     const [actionTestMessage, setActionTestMessage] = useState('');
     const [selectedNode, setSelectedNode] = useState(null);
 
-    const updateActionConfig = (key, value, isNumber = false) => {
+    const updateSelectedNodeConfig = (key, value, isNumber = false) => {
         const config = { ...selectedNode.node.data.config };
         if (key === 'actionType') {
             const sharedConfig = Object.fromEntries(
@@ -201,7 +201,7 @@ function RuleBuilder() {
                                     <select
                                         value={selectedNode.node.data.config?.actionType || 'notification'}
                                         onChange={(event) =>
-                                            updateActionConfig('actionType', event.target.value)
+                                            updateSelectedNodeConfig('actionType', event.target.value)
                                         }
                                     >
                                         <option value="notification">Notification</option>
@@ -216,7 +216,7 @@ function RuleBuilder() {
                                             <input
                                                 type="url"
                                                 value={selectedNode.node.data.config?.url || ''}
-                                                onChange={(event) => updateActionConfig('url', event.target.value)}
+                                                onChange={(event) => updateSelectedNodeConfig('url', event.target.value)}
                                                 placeholder="https://example.com/webhook"
                                             />
                                         </label>
@@ -224,7 +224,7 @@ function RuleBuilder() {
                                             HTTP method
                                             <select
                                                 value={selectedNode.node.data.config?.method || 'POST'}
-                                                onChange={(event) => updateActionConfig('method', event.target.value)}
+                                                onChange={(event) => updateSelectedNodeConfig('method', event.target.value)}
                                             >
                                                 <option value="POST">POST</option>
                                                 <option value="PUT">PUT</option>
@@ -239,7 +239,7 @@ function RuleBuilder() {
                                         <input
                                             type="tel"
                                             value={selectedNode.node.data.config?.phoneNumber || ''}
-                                            onChange={(event) => updateActionConfig('phoneNumber', event.target.value)}
+                                            onChange={(event) => updateSelectedNodeConfig('phoneNumber', event.target.value)}
                                             placeholder="+15551234567"
                                         />
                                     </label>
@@ -248,7 +248,7 @@ function RuleBuilder() {
                                     Message
                                     <textarea
                                         value={selectedNode.node.data.config?.message || ''}
-                                        onChange={(event) => updateActionConfig('message', event.target.value)}
+                                        onChange={(event) => updateSelectedNodeConfig('message', event.target.value)}
                                         placeholder="Describe the notification"
                                     />
                                 </label>
@@ -260,7 +260,7 @@ function RuleBuilder() {
                                         max="3"
                                         step="1"
                                         value={selectedNode.node.data.config?.retryCount ?? 0}
-                                        onChange={(event) => updateActionConfig('retryCount', event.target.value, true)}
+                                        onChange={(event) => updateSelectedNodeConfig('retryCount', event.target.value, true)}
                                     />
                                 </label>
                                 <label>
@@ -271,7 +271,7 @@ function RuleBuilder() {
                                         max="5000"
                                         step="1"
                                         value={selectedNode.node.data.config?.retryDelayMs ?? 250}
-                                        onChange={(event) => updateActionConfig('retryDelayMs', event.target.value, true)}
+                                        onChange={(event) => updateSelectedNodeConfig('retryDelayMs', event.target.value, true)}
                                     />
                                 </label>
                                 <label>
@@ -282,7 +282,7 @@ function RuleBuilder() {
                                         max="86400"
                                         step="1"
                                         value={selectedNode.node.data.config?.cooldownSeconds ?? 0}
-                                        onChange={(event) => updateActionConfig('cooldownSeconds', event.target.value, true)}
+                                        onChange={(event) => updateSelectedNodeConfig('cooldownSeconds', event.target.value, true)}
                                     />
                                 </label>
                                 <div className="node-action-test">
@@ -295,7 +295,37 @@ function RuleBuilder() {
                                 </div>
                             </>
                         )}
-                        {selectedNode.node.type !== 'action' && (
+                        {selectedNode.node.type === 'math' && (
+                            <>
+                                <label>
+                                    Operation
+                                    <select
+                                        value={selectedNode.node.data.config?.operator || 'multiply'}
+                                        onChange={(event) =>
+                                            updateSelectedNodeConfig('operator', event.target.value)
+                                        }
+                                    >
+                                        <option value="add">Add</option>
+                                        <option value="subtract">Subtract</option>
+                                        <option value="multiply">Multiply</option>
+                                        <option value="divide">Divide</option>
+                                    </select>
+                                </label>
+                                <label>
+                                    Value
+                                    <input
+                                        type="number"
+                                        step="any"
+                                        value={selectedNode.node.data.config?.value ?? 1}
+                                        onChange={(event) =>
+                                            updateSelectedNodeConfig('value', event.target.value, true)
+                                        }
+                                    />
+                                </label>
+                            </>
+                        )}
+                        {selectedNode.node.type !== 'action' &&
+                            selectedNode.node.type !== 'math' && (
                             <label>
                                 Configuration JSON
                                 <textarea

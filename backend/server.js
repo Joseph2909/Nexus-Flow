@@ -15,6 +15,7 @@ const deviceRoutes = require("./src/routes/device.routes");
 const authRoutes = require("./src/routes/auth.routes");
 const requireAuth = require("./src/middleware/require-auth");
 const requireSocketAuth = require("./src/middleware/require-socket-auth");
+const { registerTelemetrySocketHandler } = require("./src/controllers/telemetry.controller");
 
 const app = express();
 const httpServer = http.createServer(app);
@@ -49,6 +50,7 @@ app.use("/api/devices", requireAuth, deviceRoutes);
 
 io.use(requireSocketAuth);
 io.on("connection", (socket) => {
+    registerTelemetrySocketHandler(socket, io);
     socket.on("disconnect", () => {});
 });
 

@@ -2,6 +2,61 @@
 const mongoose = require("mongoose");
 const { evaluateEnabledRules } = require("../utils/rule-evaluator");
 
+const validateTelemetry = (payload) => {
+    if (!payload || typeof payload !== "object" || Array.isArray(payload)) {
+        return "Telemetry payload must be an object";
+    }
+    if (typeof payload.deviceId !== "string" || !payload.deviceId.trim()) {
+        return "Valid deviceId is required";
+    }
+
+    const measurements = [
+        payload.temperature,
+        payload.vibration,
+        payload.pressure
+    ];
+    if (measurements.some(
+        (value) => typeof value !== "number" || !Number.isFinite(value)
+    )) {
+        return "Temperature, vibration and pressure must be numbers";
+    }
+    return null;
+};
+
+const persistTelemetry = async (payload, io) => {
+    const validationError = validateTelemetry(payload);
+    if (validationError) {
+        const error = new Error(validationError);
+        error.statusCode = 400;
+        throw error;
+    }
+
+    const { temperature, vibration, pressure } = payload;
+    const deviceId = payload.deviceId.trim();
+    const db = mongoose.connection.db;
+    const timestamp = new Date();
+    const result = await db.collection("telemetry").insertOne({
+        metadata: { deviceId },
+        temperature,
+        vibration,
+        pressure,
+        timestamp
+    });
+
+    const reading = {
+        id: result.insertedId,
+        deviceId,
+        temperature,
+        vibration,
+        pressure,
+        timestamp
+    };
+
+    const ruleResults = await evaluateEnabledRules(reading, io);
+    io?.emit("telemetry:new", reading);
+    return { ...reading, ruleResults };
+};
+
 const getTelemetry = async (req, res) => {
     try {
         const requestedLimit = req.query.limit === undefined
@@ -67,73 +122,52 @@ const getTelemetry = async (req, res) => {
 
 const ingestTelemetry = async (req, res) => {
     try {
-        const { deviceId, temperature, vibration, pressure } = req.body;
-
-        // Validate required fields
-        if (!deviceId || typeof deviceId !== "string") {
-            return res.status(400).json({
-                success: false,
-                message: "Valid deviceId is required"
-            });
-        }
-
-        const measurements = [temperature, vibration, pressure];
-
-        if (measurements.some(
-            value => typeof value !== "number" || !Number.isFinite(value)
-        )) {
-            return res.status(400).json({
-                success: false,
-                message: "Temperature, vibration and pressure must be numbers"
-            });
-        }
-
-        const db = mongoose.connection.db;
-
-        const timestamp = new Date();
-        const result = await db.collection("telemetry").insertOne({
-            metadata: {
-                deviceId
-            },
-            temperature,
-            vibration,
-            pressure,
-            timestamp
-        });
-
-        const reading = {
-            id: result.insertedId,
-            deviceId,
-            temperature,
-            vibration,
-            pressure,
-            timestamp
-        };
-
-        const ruleResults = await evaluateEnabledRules(
-            reading,
-            req.app.locals.io
-        );
-
-        req.app.locals.io?.emit("telemetry:new", reading);
+        const data = await persistTelemetry(req.body, req.app.locals.io);
 
         return res.status(201).json({
             success: true,
             message: "Telemetry data saved successfully",
-            data: {
-                ...reading,
-                ruleResults
-            },
+            data,
         });
-
     } catch (error) {
-        console.error("Telemetry Error:", error);
+        if (!error.statusCode) {
+            console.error("Telemetry Error:", error);
+        }
 
-        return res.status(500).json({
+        return res.status(error.statusCode || 500).json({
             success: false,
-            message: "Failed to save telemetry data"
+            message: error.statusCode ? error.message : "Failed to save telemetry data"
         });
     }
 };
 
-module.exports = { getTelemetry, ingestTelemetry };
+const registerTelemetrySocketHandler = (socket, io) => {
+    socket.on("telemetry:ingest", async (payload, acknowledge) => {
+        const reply = typeof acknowledge === "function" ? acknowledge : () => {};
+        try {
+            const data = await persistTelemetry(payload, io);
+            reply({
+                success: true,
+                message: "Telemetry data saved successfully",
+                data
+            });
+        } catch (error) {
+            if (!error.statusCode) {
+                console.error("Socket Telemetry Error:", error);
+            }
+            reply({
+                success: false,
+                message: error.statusCode
+                    ? error.message
+                    : "Failed to save telemetry data"
+            });
+        }
+    });
+};
+
+module.exports = {
+    getTelemetry,
+    ingestTelemetry,
+    validateTelemetry,
+    registerTelemetrySocketHandler
+};

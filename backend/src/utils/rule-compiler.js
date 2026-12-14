@@ -66,43 +66,65 @@ const compileRule = (workflow) => {
             .filter(Boolean)
     )];
 
-    const findUpstreamSensorField = (nodeId) => {
+    const findUpstreamSensor = (nodeId) => {
         const visitedNodes = new Set([nodeId]);
-        let frontier = [...(incoming.get(nodeId) || [])];
+        let frontier = (incoming.get(nodeId) || []).map((id) => ({
+            id,
+            operations: []
+        }));
 
         while (frontier.length > 0) {
             const sensorsAtLevel = frontier
-                .map((id) => nodesById.get(id))
-                .filter((node) => node?.type === "sensor")
-                .map((node) => node.data?.config?.field)
-                .filter(Boolean);
+                .map(({ id, operations }) => ({
+                    node: nodesById.get(id),
+                    operations
+                }))
+                .filter(({ node }) => node?.type === "sensor");
 
             if (sensorsAtLevel.length > 0) {
-                return sensorsAtLevel[0];
+                const { node, operations } = sensorsAtLevel[0];
+                return {
+                    field: node.data?.config?.field || "temperature",
+                    operations: operations.reverse()
+                };
             }
 
             const nextFrontier = [];
-            for (const id of frontier) {
+            for (const { id, operations } of frontier) {
                 if (visitedNodes.has(id)) {
                     continue;
                 }
                 visitedNodes.add(id);
-                nextFrontier.push(...(incoming.get(id) || []));
+                const node = nodesById.get(id);
+                const nextOperations = node?.type === "math"
+                    ? [...operations, {
+                        operator: node.data?.config?.operator,
+                        value: node.data?.config?.value
+                    }]
+                    : operations;
+                nextFrontier.push(...(incoming.get(id) || []).map((nextId) => ({
+                    id: nextId,
+                    operations: nextOperations
+                })));
             }
             frontier = nextFrontier;
         }
 
-        return "temperature";
+        return { field: "temperature", operations: [] };
     };
 
     const conditions = workflow.nodes
         .filter((node) => node.type === "condition")
-        .map((node) => ({
-            nodeId: node.id,
-            field: node.data?.config?.field || findUpstreamSensorField(node.id),
-            operator: node.data?.config?.operator,
-            value: node.data?.config?.value
-        }));
+        .map((node) => {
+            const upstream = findUpstreamSensor(node.id);
+            return {
+                nodeId: node.id,
+                field: node.data?.config?.field || upstream.field,
+                operator: node.data?.config?.operator,
+                value: node.data?.config?.value,
+                mathOperations: upstream.operations
+            };
+        });
 
     const logic = workflow.nodes
         .filter((node) => node.type === "logic")

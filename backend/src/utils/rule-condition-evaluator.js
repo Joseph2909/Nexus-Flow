@@ -13,7 +13,20 @@ const compare = (actual, operator, expected) => {
 const evaluateCompiledRule = (compiled, telemetry) => {
     const conditionResults = (compiled.conditions || []).map((condition) => {
         const field = condition.field || "temperature";
-        const actual = telemetry[field];
+        let actual = telemetry[field];
+        for (const operation of condition.mathOperations || []) {
+            if (!Number.isFinite(actual) || !Number.isFinite(operation.value)) {
+                actual = NaN;
+                break;
+            }
+            switch (operation.operator) {
+                case "add": actual += operation.value; break;
+                case "subtract": actual -= operation.value; break;
+                case "multiply": actual *= operation.value; break;
+                case "divide": actual /= operation.value; break;
+                default: actual = NaN;
+            }
+        }
         const passed = Number.isFinite(actual) &&
             Number.isFinite(condition.value) &&
             compare(actual, condition.operator, condition.value);
@@ -21,7 +34,7 @@ const evaluateCompiledRule = (compiled, telemetry) => {
         return {
             nodeId: condition.nodeId,
             field,
-            actual,
+            actual: Number.isFinite(actual) ? actual : null,
             operator: condition.operator,
             expected: condition.value,
             passed

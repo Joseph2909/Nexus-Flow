@@ -45,8 +45,8 @@ const initialNodes = [
 ];
 
 const initialEdges = [
-    { id: 'e1-2', source: '1', target: '2' },
-    { id: 'e2-3', source: '2', target: '3' },
+    { id: 'e1-2', source: '1', target: '2', animated: true },
+    { id: 'e2-3', source: '2', target: '3', animated: true },
 ];
 
 const nodeTypes = {
@@ -103,7 +103,11 @@ function WorkflowCanvasContent({ onWorkflowChange, onNodeSelect, onNodeConfigCha
                 return;
             }
 
-            setEdges((eds) => addEdge(connection, eds));
+            setEdges((eds) => addEdge({
+                ...connection,
+                animated: true,
+                style: { stroke: '#4f8df7', strokeWidth: 2 },
+            }, eds));
             setConnectionMessage('');
         },
         [edges, nodes, setEdges]
@@ -169,6 +173,10 @@ function WorkflowCanvasContent({ onWorkflowChange, onNodeSelect, onNodeConfigCha
                 onNodesChange={onNodesChange}
                 onEdgesChange={onEdgesChange}
                 onConnect={onConnect}
+                defaultEdgeOptions={{
+                    animated: true,
+                    style: { stroke: '#4f8df7', strokeWidth: 2 },
+                }}
                 onDragOver={onDragOver}
                 onDrop={onDrop}
                 onNodeClick={(_, node) =>

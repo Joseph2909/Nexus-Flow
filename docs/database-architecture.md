@@ -421,6 +421,37 @@ single-workspace session layer; production deployments should use HTTPS and
 configure rate limiting, account recovery, and a deployment-specific
 authorization/tenant policy before exposing the service publicly.
 
+## 16. Real-Time Ingestion, Math Nodes, and Throughput Checks
+
+Authenticated Socket.IO clients can submit readings with the
+`telemetry:ingest` event and payload `{ deviceId, temperature, vibration,
+pressure }`. The acknowledgement returns `{ success, message, data }`.
+Socket.IO and `POST /api/telemetry` share validation, time-series persistence,
+rule evaluation, execution history, and the `telemetry:new` broadcast.
+Connections must provide a valid session token in the Socket.IO auth handshake.
+
+The visual workflow palette includes a Math Operation node. It transforms the
+nearest upstream sensor value by adding, subtracting, multiplying, or dividing
+by its configured finite numeric value before the downstream condition is
+evaluated. Division by zero produces a non-finite value and therefore cannot
+pass a condition.
+
+`backend/scripts/benchmark-telemetry.js` measures successful writes through
+the authenticated HTTP ingestion endpoint. Run it from `backend` with
+`NEXUSFLOW_TOKEN` set to a valid session token:
+
+```powershell
+$env:NEXUSFLOW_TOKEN = "<session-token>"
+node scripts/benchmark-telemetry.js 5000 100
+```
+
+The optional arguments are total writes and concurrency (default 5000 and
+100). `TELEMETRY_API_URL` can override the endpoint. The script creates
+time-series records using a distinct benchmark device ID, so use a non-
+production database. It reports achieved writes per second and whether the
+5,000 writes/second target was met; the target still requires running this
+benchmark on the intended deployment hardware and MongoDB configuration.
+
 ## 8. Database Testing
 
 The following tests were performed:

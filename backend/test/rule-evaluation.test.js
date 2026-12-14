@@ -21,6 +21,10 @@ const {
     clearActionCooldowns
 } = require("../src/utils/action-dispatcher");
 const { testAction } = require("../src/controllers/action.controller");
+const {
+    validateTelemetry,
+    registerTelemetrySocketHandler
+} = require("../src/controllers/telemetry.controller");
 
 const workflow = (logicOperator) => ({
     nodes: [
@@ -105,6 +109,88 @@ test("AND and OR combine condition results correctly", () => {
     assert.equal(orResult.conditionResults[1].field, "vibration");
     assert.equal(andResult.actionResults[0].status, "not_matched");
     assert.equal(orResult.actionResults[0].status, "ready");
+});
+
+test("compiler and evaluator apply upstream math operations before conditions", () => {
+    const mathWorkflow = workflow("AND");
+    mathWorkflow.nodes.splice(3, 0, {
+        id: "scale-temperature",
+        type: "math",
+        position: { x: 150, y: 0 },
+        data: {
+            label: "Double temperature",
+            config: { operator: "multiply", value: 2 }
+        }
+    });
+    mathWorkflow.edges = mathWorkflow.edges.map((edge) =>
+        edge.id === "e3"
+            ? { ...edge, target: "scale-temperature" }
+            : edge
+    );
+    mathWorkflow.edges.push({
+        id: "e3b",
+        source: "scale-temperature",
+        target: "hot"
+    });
+
+    const compiled = compileRule(mathWorkflow);
+    const result = evaluateCompiledRule(compiled, {
+        temperature: 45,
+        vibration: 5
+    });
+
+    assert.deepEqual(compiled.conditions[0].mathOperations, [{
+        operator: "multiply",
+        value: 2
+    }]);
+    assert.equal(result.conditionResults[0].actual, 90);
+    assert.equal(result.passed, true);
+});
+
+test("rule validation rejects invalid math operations and operands", () => {
+    const rule = {
+        name: "Math validation",
+        workflow: {
+            nodes: [{
+                id: "math",
+                type: "math",
+                position: { x: 0, y: 0 },
+                data: {
+                    label: "Scale value",
+                    config: { operator: "power", value: 2 }
+                }
+            }],
+            edges: []
+        }
+    };
+
+    assert.match(validateRule(rule), /Math node operator/);
+    rule.workflow.nodes[0].data.config = {
+        operator: "multiply",
+        value: Infinity
+    };
+    assert.match(validateRule(rule), /Math node value/);
+});
+
+test("telemetry socket handler acknowledges invalid payloads without persisting", async () => {
+    let handler;
+    const socket = {
+        on(event, callback) {
+            assert.equal(event, "telemetry:ingest");
+            handler = callback;
+        }
+    };
+    registerTelemetrySocketHandler(socket, {});
+    assert.match(validateTelemetry({ deviceId: " " }), /deviceId/);
+
+    let acknowledgement;
+    await handler({ deviceId: " " }, (response) => {
+        acknowledgement = response;
+    });
+    assert.deepEqual(acknowledgement, {
+        success: false,
+        message: "Valid deviceId is required"
+    });
 });
 
 test("execution records reference rules and telemetry documents by ObjectId", () => {

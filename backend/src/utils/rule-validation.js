@@ -3,6 +3,7 @@ const SUPPORTED_NODE_TYPES = new Set([
     "device",
     "sensor",
     "condition",
+    "math",
     "logic",
     "action",
     "end"
@@ -10,6 +11,7 @@ const SUPPORTED_NODE_TYPES = new Set([
 
 const SENSOR_FIELDS = new Set(["temperature", "vibration", "pressure"]);
 const CONDITION_OPERATORS = new Set([">", "<", ">=", "<=", "==", "!="]);
+const MATH_OPERATORS = new Set(["add", "subtract", "multiply", "divide"]);
 const LOGIC_OPERATORS = new Set(["AND", "OR"]);
 const ACTION_TYPES = new Set(["webhook", "sms", "notification"]);
 const WEBHOOK_METHODS = new Set(["POST", "PUT", "PATCH"]);
@@ -57,6 +59,15 @@ const validateNodeConfig = (node) => {
         if (config.value !== undefined &&
             (typeof config.value !== "number" || !Number.isFinite(config.value))) {
             return "Condition node value must be a finite number";
+        }
+    }
+
+    if (node.type === "math") {
+        if (!isObject(config) || !MATH_OPERATORS.has(config.operator)) {
+            return "Math node operator must be add, subtract, multiply, or divide";
+        }
+        if (typeof config.value !== "number" || !Number.isFinite(config.value)) {
+            return "Math node value must be a finite number";
         }
     }
 
